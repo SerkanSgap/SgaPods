@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release-win-x64:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build and Test
+        run: |
+          dotnet restore SgaPods.sln
+          dotnet build SgaPods.sln -c Release --no-restore
+          dotnet test SgaPods.sln -c Release --no-build --verbosity normal
+
+      - name: Publish Portable & Standalone Single-File
+        shell: pwsh
+        run: |
+          dotnet publish src/SgaPods.App/SgaPods.App.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o publish/win-x64
+          dotnet publish src/SgaPods.App/SgaPods.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o dist/standalone
+
+          $p = Start-Process -FilePath ".\publish\win-x64\SgaPods.exe" -ArgumentList "--smoke-test" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Portable smoke test failed with exit code $($p.ExitCode)" }
+
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+          Compress-Archive -Path publish/win-x64/SgaPods.exe -DestinationPath dist/SgaPods-win-x64-portable.zip -Force
+          Compress-Archive -Path dist/standalone/SgaPods.exe -DestinationPath dist/SgaPods-win-x64-standalone.zip -Force
+
+      - name: Build Windows Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            $defaultPath = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            if (-not (Test-Path $defaultPath)) {
+              choco install innosetup -y --no-progress
+            }
+            $isccPath = $defaultPath
+          } else {
+            $isccPath = $iscc.Source
+          }
+
+          & $isccPath "installer\SgaPods.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed with exit code $LASTEXITCODE" }
+
+      - name: Generate SHA256 Checksums
+        shell: pwsh
+        run: |
+          Get-FileHash dist/*.zip, dist/*.exe -Algorithm SHA256 | ForEach-Object {
+            "$($_.Hash.ToLowerInvariant())  $(Split-Path $_.Path -Leaf)"
+          } | Out-File -FilePath dist/SHA256SUMS.txt -Encoding utf8
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/SgaPods-Setup-win-x64.exe
+            dist/SgaPods-win-x64-portable.zip
+            dist/SgaPods-win-x64-standalone.zip
+            dist/SHA256SUMS.txt

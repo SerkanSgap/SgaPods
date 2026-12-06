@@ -1,0 +1,25 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#F4F6FA" />
+    <SolidColorBrush x:Key="CardBackgroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="CardElevatedBrush" Color="#F9FAFC" />
+    <SolidColorBrush x:Key="CardBorderBrush" Color="#DDE3EC" />
+    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#ECEFF5" />
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#151922" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#5B6576" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#0078D4" />
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="TrackBrush" Color="#E3E8F0" />
+    <SolidColorBrush x:Key="DeviceBodyBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="DeviceShadeBrush" Color="#DCE3EE" />
+    <SolidColorBrush x:Key="DeviceOutlineBrush" Color="#9AA7B8" />
+    <SolidColorBrush x:Key="SuccessBrush" Color="#16A34A" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#D97706" />
+    <SolidColorBrush x:Key="DangerBrush" Color="#DC2626" />
+    <SolidColorBrush x:Key="WarningBannerBgBrush" Color="#FEF3C7" />
+    <SolidColorBrush x:Key="SuccessBannerBgBrush" Color="#DCFCE7" />
+    <SolidColorBrush x:Key="NeutralBannerBgBrush" Color="#EEF2F7" />
+    <SolidColorBrush x:Key="MutedBorderBrush" Color="#CFD7E3" />
+    <SolidColorBrush x:Key="HoverBrush" Color="#E6ECF5" />
+    <SolidColorBrush x:Key="SubtleMicaSidebarBrush" Color="#CCECEFF5" />
+</ResourceDictionary>

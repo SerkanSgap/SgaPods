@@ -1,0 +1,354 @@
+<Window x:Class="SgaPods.App.Views.PopupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:SgaPods.App.Controls"
+        Width="384"
+        MinHeight="300"
+        MaxHeight="640"
+        SizeToContent="Height"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Topmost="True">
+    <Border x:Name="CardBorder"
+            Margin="8"
+            CornerRadius="16"
+            Background="{DynamicResource CardBackgroundBrush}"
+            BorderBrush="{DynamicResource CardBorderBrush}"
+            BorderThickness="1"
+            RenderTransformOrigin="0.5,1">
+        <Border.RenderTransform>
+            <TranslateTransform x:Name="SlideTransform" Y="18" />
+        </Border.RenderTransform>
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.28" Color="#000000" />
+        </Border.Effect>
+
+        <Grid Margin="16,14,16,14">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Row 0: Header -->
+            <Grid Grid.Row="0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse x:Name="StatusDot"
+                                 Width="8"
+                                 Height="8"
+                                 Fill="{DynamicResource TextSecondaryBrush}"
+                                 Margin="0,0,7,0"
+                                 VerticalAlignment="Center" />
+                        <TextBlock x:Name="TitleText"
+                                   Text="AirPods"
+                                   FontSize="16"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <TextBlock x:Name="SubtitleText"
+                               Text=""
+                               FontSize="11.5"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               Margin="15,2,0,0" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button x:Name="HeaderSettingsButton"
+                            Content="⚙"
+                            Width="26"
+                            Height="26"
+                            FontSize="13"
+                            BorderThickness="0"
+                            Background="Transparent"
+                            Foreground="{DynamicResource TextSecondaryBrush}"
+                            Cursor="Hand"
+                            Margin="0,0,2,0"
+                            Click="OnSettingsClicked" />
+                    <Button x:Name="CloseButton"
+                            Content="✕"
+                            Width="26"
+                            Height="26"
+                            FontSize="12"
+                            BorderThickness="0"
+                            Background="Transparent"
+                            Foreground="{DynamicResource TextSecondaryBrush}"
+                            Cursor="Hand"
+                            Click="OnCloseClicked" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Row 1: Studio Product Render -->
+            <controls:AccessoryVectorView x:Name="VectorView"
+                                          Grid.Row="1"
+                                          Margin="0,2,0,2"
+                                          HorizontalAlignment="Center" />
+
+            <!-- Row 2: Battery Rings -->
+            <StackPanel x:Name="RingsPanel"
+                        Grid.Row="2"
+                        Orientation="Horizontal"
+                        HorizontalAlignment="Center"
+                        Margin="0,2,0,8">
+                <controls:BatteryRingControl x:Name="LeftRing" Margin="6,0" />
+                <controls:BatteryRingControl x:Name="RightRing" Margin="6,0" />
+                <controls:BatteryRingControl x:Name="CaseRing" Margin="6,0" />
+            </StackPanel>
+
+            <!-- Row 3: Quick Volume Row -->
+            <Border x:Name="VolumeRow"
+                    Grid.Row="3"
+                    CornerRadius="8"
+                    Padding="10,6"
+                    Margin="0,0,0,8"
+                    Background="{DynamicResource CardElevatedBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    Visibility="Collapsed">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="38" />
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="MuteButton"
+                            Grid.Column="0"
+                            Content="🔊"
+                            Width="26"
+                            Height="24"
+                            FontSize="12"
+                            Background="Transparent"
+                            Foreground="{DynamicResource TextPrimaryBrush}"
+                            BorderThickness="0"
+                            Cursor="Hand"
+                            Click="OnMuteClicked" />
+                    <Slider x:Name="VolumeSlider"
+                            Grid.Column="1"
+                            Minimum="0"
+                            Maximum="100"
+                            TickFrequency="5"
+                            VerticalAlignment="Center"
+                            Margin="6,0,8,0"
+                            ValueChanged="OnVolumeSliderChanged" />
+                    <TextBlock x:Name="VolumePercentText"
+                               Grid.Column="2"
+                               Text="50%"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <!-- Row 4: Smart 4-State Audio Banner -->
+            <Border x:Name="AudioBanner"
+                    Grid.Row="4"
+                    CornerRadius="8"
+                    Padding="10,7"
+                    Margin="0,0,0,8"
+                    Background="{DynamicResource NeutralBannerBgBrush}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="AudioStatusText"
+                               Grid.Column="0"
+                               Text=""
+                               FontSize="11.5"
+                               FontWeight="Medium"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                    <Button x:Name="AudioBannerActionButton"
+                            Grid.Column="1"
+                            Content=""
+                            FontSize="11"
+                            FontWeight="SemiBold"
+                            Padding="9,4"
+                            Margin="8,0,0,0"
+                            Background="{DynamicResource AccentBrush}"
+                            Foreground="{DynamicResource AccentTextBrush}"
+                            BorderThickness="0"
+                            Cursor="Hand"
+                            Visibility="Collapsed"
+                            Click="OnBannerActionClicked" />
+                </Grid>
+            </Border>
+
+            <!-- Row 5: Phantom Silent Audio Drain Chip -->
+            <Border x:Name="PhantomDrainBanner"
+                    Grid.Row="5"
+                    CornerRadius="8"
+                    Padding="10,6"
+                    Margin="0,0,0,8"
+                    Background="{DynamicResource WarningBannerBgBrush}"
+                    Visibility="Collapsed">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="PhantomDrainText"
+                               Grid.Column="0"
+                               FontSize="11"
+                               FontWeight="Medium"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                    <Button x:Name="PhantomSettingsButton"
+                            Grid.Column="1"
+                            Content="⚙"
+                            FontSize="11"
+                            Padding="6,2"
+                            Margin="6,0,0,0"
+                            Background="Transparent"
+                            Foreground="{DynamicResource TextPrimaryBrush}"
+                            BorderThickness="0"
+                            Cursor="Hand"
+                            Click="OnSettingsClicked" />
+                </Grid>
+            </Border>
+
+            <!-- Row 6: HFP Shield Quick Toggle Chip -->
+            <Border x:Name="HfpShieldBorder"
+                    Grid.Row="6"
+                    CornerRadius="8"
+                    Padding="10,6"
+                    Margin="0,0,0,8"
+                    Background="{DynamicResource CardElevatedBrush}"
+                    BorderBrush="{DynamicResource MutedBorderBrush}"
+                    BorderThickness="1"
+                    Visibility="Collapsed">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <CheckBox x:Name="HfpShieldCheck"
+                              Grid.Column="0"
+                              FontSize="11.5"
+                              FontWeight="Medium"
+                              Foreground="{DynamicResource TextPrimaryBrush}"
+                              VerticalAlignment="Center"
+                              Click="OnHfpShieldClicked" />
+                    <TextBlock x:Name="ActiveMicSummaryText"
+                               Grid.Column="1"
+                               FontSize="11"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Center"
+                               Margin="8,0,0,0"
+                               TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Border>
+
+            <!-- Row 7: Quick Audio Output & Mic Drawer -->
+            <Border x:Name="AudioDrawerBorder"
+                    Grid.Row="7"
+                    CornerRadius="8"
+                    Padding="10,6"
+                    Margin="0,0,0,10"
+                    Background="{DynamicResource CardElevatedBrush}"
+                    BorderBrush="{DynamicResource MutedBorderBrush}"
+                    BorderThickness="1"
+                    Visibility="Collapsed">
+                <StackPanel>
+                    <Button x:Name="AudioDrawerToggleButton"
+                            Background="Transparent"
+                            Foreground="{DynamicResource TextPrimaryBrush}"
+                            BorderThickness="0"
+                            Padding="0,2"
+                            HorizontalContentAlignment="Stretch"
+                            Cursor="Hand"
+                            Click="OnAudioDrawerToggled">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="AudioDrawerHeaderText"
+                                       Grid.Column="0"
+                                       FontSize="11.5"
+                                       FontWeight="Medium"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock x:Name="AudioDrawerChevron"
+                                       Grid.Column="1"
+                                       Text="▾"
+                                       FontSize="11"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                        </Grid>
+                    </Button>
+
+                    <StackPanel x:Name="AudioDrawerPanel" Visibility="Collapsed" Margin="0,8,0,2">
+                        <TextBlock x:Name="OutputDrawerLabel"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   Margin="0,0,0,3" />
+                        <ComboBox x:Name="OutputCombo"
+                                  Height="28"
+                                  FontSize="11.5"
+                                  DisplayMemberPath="Name"
+                                  Margin="0,0,0,8"
+                                  SelectionChanged="OnOutputComboChanged" />
+
+                        <TextBlock x:Name="MicDrawerLabel"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   Margin="0,0,0,3" />
+                        <ComboBox x:Name="MicCombo"
+                                  Height="28"
+                                  FontSize="11.5"
+                                  DisplayMemberPath="Name"
+                                  SelectionChanged="OnMicComboChanged" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Row 8: Bottom Actions -->
+            <Grid Grid.Row="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="PrimaryActionButton"
+                        Grid.Column="0"
+                        Height="34"
+                        FontSize="12.5"
+                        FontWeight="SemiBold"
+                        Background="{DynamicResource AccentBrush}"
+                        Foreground="{DynamicResource AccentTextBrush}"
+                        BorderThickness="0"
+                        Cursor="Hand"
+                        Click="OnPrimaryActionClicked" />
+                <Button x:Name="SettingsButton"
+                        Grid.Column="1"
+                        Height="34"
+                        Padding="14,0"
+                        Margin="8,0,0,0"
+                        FontSize="12"
+                        Background="{DynamicResource CardElevatedBrush}"
+                        Foreground="{DynamicResource TextPrimaryBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        Cursor="Hand"
+                        Click="OnSettingsClicked" />
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

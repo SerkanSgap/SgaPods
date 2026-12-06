@@ -1,0 +1,62 @@
+name: Build CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore
+        run: dotnet restore SgaPods.sln
+
+      - name: Build
+        run: dotnet build SgaPods.sln -c Release --no-restore
+
+      - name: Test
+        run: dotnet test SgaPods.sln -c Release --no-build --verbosity normal
+
+      - name: Publish Single-File Portable (win-x64)
+        run: |
+          dotnet publish src/SgaPods.App/SgaPods.App.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained false `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:DebugType=None `
+            -p:DebugSymbols=false `
+            -o publish/win-x64
+
+      - name: Smoke Test
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath ".\publish\win-x64\SgaPods.exe" -ArgumentList "--smoke-test" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Smoke test failed with exit code $($p.ExitCode)" }
+
+      - name: Package Portable Zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+          Compress-Archive -Path publish/win-x64/SgaPods.exe -DestinationPath dist/SgaPods-win-x64-portable.zip -Force
+
+      - name: Upload CI Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SgaPods-win-x64-portable
+          path: dist/SgaPods-win-x64-portable.zip
