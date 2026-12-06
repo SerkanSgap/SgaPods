@@ -2,6 +2,11 @@
 
 All notable changes to **SgaPods** will be documented in this file.
 
+## [1.1.0] - 2026-12-06
+
+### Added
+- **1-Click Windows Hands-Free Telephony Kill Switch:** Disable or re-enable Windows' Bluetooth Hands-Free Telephony (HFP/HSP) service directly from Settings -> Audio & Battery using documented Win32 `BluetoothApis.dll` APIs with on-demand UAC elevation (`--set-handsfree`). Locks AirPods into pure A2DP Stereo without navigating legacy Control Panel dialogs.
+
 ## [1.0.1] - 2026-12-06
 
 ### Changed

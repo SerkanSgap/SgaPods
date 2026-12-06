@@ -23,7 +23,7 @@ public static class GitHubUpdateChecker
         {
             Timeout = TimeSpan.FromSeconds(6)
         };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("SgaPods/1.0.1");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("SgaPods/1.1.0");
         client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return client;
     }

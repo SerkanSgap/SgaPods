@@ -174,6 +174,41 @@ public static class Strings
     public static string HfpGuardDesc => IsTr
         ? "Oyun veya görüşme uygulamaları Bluetooth mikrofonunu açtığında Windows kulaklık sesini boğuk HFP moduna düşürür. Buradan anında PC mikrofonuna geçip Stereo (A2DP) sesini geri alabilirsin."
         : "When calls or games activate the Bluetooth mic, Windows drops output quality to HFP. Switch to a PC microphone here to restore full A2DP Stereo.";
+    public static string HandsfreeTitle => IsTr
+        ? "Windows Hands-Free Telephony (HFP Servisi)"
+        : "Windows Hands-Free Telephony (HFP Service)";
+    public static string HandsfreeDesc => IsTr
+        ? "Windows Bluetooth ayarlarından tek tek menü gezmeden AirPods'un boğuk mikrofon/telefon servisini sürücü seviyesinde kapatır veya geri açar. (Kısa bir yönetici onayı ister.)"
+        : "Toggles Windows' built-in Bluetooth Hands-Free Telephony service without digging through Control Panel. Requires a brief administrator confirmation.";
+    public static string HandsfreeStateDisabled(string? device) => IsTr
+        ? (string.IsNullOrWhiteSpace(device)
+            ? "✓ Hands-Free Telephony kapalı (Saf A2DP Stereo)"
+            : $"✓ {device}: Hands-Free Telephony kapalı (Saf A2DP Stereo)")
+        : (string.IsNullOrWhiteSpace(device)
+            ? "✓ Hands-Free Telephony is disabled (Pure A2DP Stereo)"
+            : $"✓ {device}: Hands-Free Telephony is disabled (Pure A2DP Stereo)");
+    public static string HandsfreeStateEnabled(string? device) => IsTr
+        ? (string.IsNullOrWhiteSpace(device)
+            ? "⚠ Hands-Free Telephony açık (Kalite düşüşüne neden olabilir)"
+            : $"⚠ {device}: Hands-Free Telephony açık (Kalite düşüşüne neden olabilir)")
+        : (string.IsNullOrWhiteSpace(device)
+            ? "⚠ Hands-Free Telephony is enabled (May degrade audio quality)"
+            : $"⚠ {device}: Hands-Free Telephony is enabled (May degrade audio quality)");
+    public static string HandsfreeStateUnavailable => IsTr
+        ? "Eşleştirilmiş bir AirPods / Bluetooth kulaklık seçin veya bağlayın."
+        : "Pair or select your AirPods / Bluetooth headset first.";
+    public static string HandsfreeDisableButton => IsTr
+        ? "Hands-Free Telephony'yi Kapat"
+        : "Disable Hands-Free Telephony";
+    public static string HandsfreeEnableButton => IsTr
+        ? "Yeniden Aç"
+        : "Re-enable";
+    public static string HandsfreeUacCancelled => IsTr
+        ? "Yönetici (UAC) onayı iptal edildi."
+        : "Administrator (UAC) confirmation was cancelled.";
+    public static string HandsfreeOperationFailed(int? code) => IsTr
+        ? $"İşlem tamamlanamadı (Kod: {code ?? -1})."
+        : $"Operation could not be completed (Code: {code ?? -1}).";
     public static string RefreshAudioStatus => IsTr ? "Ses Profilini Kontrol Et" : "Check Audio Profile";
 
     // Settings - Appearance
@@ -200,7 +235,7 @@ public static class Strings
     public static string Copied => IsTr ? "Kopyalandı!" : "Copied!";
     public static string CheckForUpdates => IsTr ? "Güncellemeleri Denetle" : "Check for Updates";
     public static string CheckingUpdates => IsTr ? "Kontrol ediliyor..." : "Checking...";
-    public static string UpToDate => IsTr ? "Güncel (v1.0.1) ✓" : "Up to date (v1.0.1) ✓";
+    public static string UpToDate => IsTr ? "Güncel (v1.1.0) ✓" : "Up to date (v1.1.0) ✓";
     public static string UpdateAvailable(string ver) => IsTr ? $"Yeni sürüm: v{ver}" : $"Update: v{ver}";
     public static string UpdateCheckFailed => IsTr ? "Kontrol başarısız" : "Check failed";
     public static string OpenLogsFolder => IsTr ? "Log Klasörünü Aç" : "Open Logs";

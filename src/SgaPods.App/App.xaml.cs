@@ -24,6 +24,7 @@ public partial class App : Application
     private Mutex? _instanceMutex;
     private ThemeManager? _themeManager;
     private WinRtBluetoothDeviceService? _btService;
+    private BluetoothHandsfreeService? _handsfreeService;
     private WindowsAutoStartService? _autoStartService;
     private SgaPodsCoordinator? _coordinator;
     private TrayIconController? _tray;
@@ -36,6 +37,15 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        if (HandsfreeCliParser.TryParse(e.Args, out HandsfreeCliRequest? handsfreeRequest) && handsfreeRequest is not null)
+        {
+            int exitCode = BluetoothHandsfreeService.ApplyHandsfreeStateDirect(
+                handsfreeRequest.BluetoothAddress,
+                handsfreeRequest.Enable);
+            Shutdown(exitCode);
+            return;
+        }
 
         bool smokeTest = e.Args.Any(a => string.Equals(a, "--smoke-test", StringComparison.OrdinalIgnoreCase));
         if (smokeTest)
@@ -77,6 +87,7 @@ public partial class App : Application
         var settingsStore = new JsonSettingsStore(tempSmokeDir);
         var bleScanner = new WinRtBleScanner();
         _btService = new WinRtBluetoothDeviceService();
+        _handsfreeService = new BluetoothHandsfreeService();
         var mediaController = new WinRtMediaController();
         var audioService = new CoreAudioEndpointService();
         _autoStartService = new WindowsAutoStartService();
@@ -135,7 +146,7 @@ public partial class App : Application
 
         await _coordinator.StartAsync();
         SyncAllViews(_coordinator.CurrentSnapshot, _coordinator.LastAudioProfileStatus);
-        AppFileLogger.Info("SgaPods v1.0.1 started cleanly.");
+        AppFileLogger.Info("SgaPods v1.1.0 started cleanly.");
         AppFileLogger.TrimWorkingSet();
     }
 
@@ -151,7 +162,7 @@ public partial class App : Application
             throw new InvalidOperationException("Application services are not initialized.");
         }
 
-        var win = new SettingsWindow(_coordinator, _btService, _themeManager, _autoStartService, _hotkeyService);
+        var win = new SettingsWindow(_coordinator, _btService, _themeManager, _autoStartService, _hotkeyService, _handsfreeService);
         win.IsVisibleChanged += (_, _) =>
         {
             if (!win.IsVisible)
@@ -422,6 +433,7 @@ public partial class App : Application
             settingsWindow.RefreshAudioStatus(status);
         }
         settingsWindow.RefreshPhantomSessions(mockPhantoms);
+        settingsWindow.RefreshHandsfreeStatus();
         settingsWindow.RefreshDiagnostics();
 
         _themeManager.ApplyMode(AppThemeMode.Light);
@@ -455,6 +467,7 @@ public partial class App : Application
         win.RefreshDeviceListAsync();
         win.RefreshAudioStatus(_coordinator.GetAudioProfileStatus());
         win.RefreshPhantomSessions(_coordinator.CurrentPhantomSessions);
+        win.RefreshHandsfreeStatusAsync();
         win.RefreshDiagnostics();
         win.RefreshHotkeyStatus();
         win.Show();

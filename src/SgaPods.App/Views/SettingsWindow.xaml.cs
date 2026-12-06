@@ -30,6 +30,10 @@ public partial class SettingsWindow : Window
     private readonly ThemeManager _themeManager;
     private readonly WindowsAutoStartService _autoStartService;
     private readonly GlobalHotkeyService? _hotkeyService;
+    private readonly IHandsfreeServiceController? _handsfreeService;
+    private ulong _resolvedHandsfreeAddress;
+    private string? _resolvedHandsfreeDeviceName;
+    private HandsfreeServiceState _lastHandsfreeState = HandsfreeServiceState.Unavailable;
     private bool _suppressEvents;
     private bool _allowClose;
 
@@ -38,7 +42,8 @@ public partial class SettingsWindow : Window
         IBluetoothDeviceService bluetoothService,
         ThemeManager themeManager,
         WindowsAutoStartService autoStartService,
-        GlobalHotkeyService? hotkeyService = null)
+        GlobalHotkeyService? hotkeyService = null,
+        IHandsfreeServiceController? handsfreeService = null)
     {
         InitializeComponent();
 
@@ -47,6 +52,7 @@ public partial class SettingsWindow : Window
         _themeManager = themeManager;
         _autoStartService = autoStartService;
         _hotkeyService = hotkeyService;
+        _handsfreeService = handsfreeService;
 
         try
         {
@@ -248,6 +254,148 @@ public partial class SettingsWindow : Window
         RefreshHotkeyStatus();
         RefreshAudioStatus(_coordinator.GetAudioProfileStatus());
         RefreshPhantomSessions(_coordinator.CurrentPhantomSessions);
+        RefreshHandsfreeStatusAsync();
+    }
+
+    public void RefreshHandsfreeStatus()
+    {
+        if (HandsfreeStateText is null || HandsfreeStateBorder is null || ToggleHandsfreeButton is null)
+        {
+            return;
+        }
+
+        ulong addr = _coordinator.CurrentSettings.BoundDeviceAddress;
+        if (addr != 0)
+        {
+            _resolvedHandsfreeAddress = addr;
+            _resolvedHandsfreeDeviceName = string.IsNullOrWhiteSpace(_coordinator.CurrentSettings.BoundDeviceName)
+                ? null
+                : _coordinator.CurrentSettings.BoundDeviceName;
+            _lastHandsfreeState = _handsfreeService?.GetHandsfreeState(addr) ?? HandsfreeServiceState.Unavailable;
+        }
+        else if (_resolvedHandsfreeAddress != 0)
+        {
+            _lastHandsfreeState = _handsfreeService?.GetHandsfreeState(_resolvedHandsfreeAddress) ?? HandsfreeServiceState.Unavailable;
+        }
+        else
+        {
+            _lastHandsfreeState = HandsfreeServiceState.Unavailable;
+        }
+
+        ApplyHandsfreeUi(_lastHandsfreeState, _resolvedHandsfreeDeviceName);
+    }
+
+    public async void RefreshHandsfreeStatusAsync()
+    {
+        if (HandsfreeStateText is null || HandsfreeStateBorder is null || ToggleHandsfreeButton is null)
+        {
+            return;
+        }
+
+        try
+        {
+            ulong addr = _coordinator.CurrentSettings.BoundDeviceAddress;
+            string? devName = string.IsNullOrWhiteSpace(_coordinator.CurrentSettings.BoundDeviceName)
+                ? null
+                : _coordinator.CurrentSettings.BoundDeviceName;
+
+            if (addr == 0)
+            {
+                IReadOnlyList<PairedBluetoothDevice> paired = await _bluetoothService.GetPairedDevicesAsync();
+                PairedBluetoothDevice? candidate =
+                    paired.FirstOrDefault(d => d.IsLikelyAppleAccessory && d.IsConnected)
+                    ?? paired.FirstOrDefault(d => d.IsLikelyAppleAccessory)
+                    ?? paired.FirstOrDefault(d => d.IsConnected);
+
+                if (candidate is not null)
+                {
+                    addr = candidate.Address;
+                    devName = candidate.Name;
+                }
+            }
+
+            _resolvedHandsfreeAddress = addr;
+            _resolvedHandsfreeDeviceName = devName;
+
+            if (addr == 0 || _handsfreeService is null)
+            {
+                _lastHandsfreeState = HandsfreeServiceState.Unavailable;
+            }
+            else
+            {
+                _lastHandsfreeState = await System.Threading.Tasks.Task.Run(() => _handsfreeService.GetHandsfreeState(addr));
+            }
+
+            ApplyHandsfreeUi(_lastHandsfreeState, _resolvedHandsfreeDeviceName);
+        }
+        catch
+        {
+            ApplyHandsfreeUi(HandsfreeServiceState.Unavailable, _resolvedHandsfreeDeviceName);
+        }
+    }
+
+    private void ApplyHandsfreeUi(HandsfreeServiceState state, string? deviceName, string? noticeOverride = null, string? overrideBrushKey = null)
+    {
+        if (HandsfreeStateText is null || HandsfreeStateBorder is null || ToggleHandsfreeButton is null)
+        {
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(noticeOverride))
+        {
+            HandsfreeStateText.Text = noticeOverride;
+        }
+        else
+        {
+            HandsfreeStateText.Text = state switch
+            {
+                HandsfreeServiceState.Disabled => Strings.HandsfreeStateDisabled(deviceName),
+                HandsfreeServiceState.Enabled => Strings.HandsfreeStateEnabled(deviceName),
+                _ => Strings.HandsfreeStateUnavailable
+            };
+        }
+
+        string bgKey = overrideBrushKey ?? state switch
+        {
+            HandsfreeServiceState.Disabled => "SuccessBannerBgBrush",
+            HandsfreeServiceState.Enabled => "WarningBannerBgBrush",
+            _ => "NeutralBannerBgBrush"
+        };
+        if (TryFindResource(bgKey) is Brush bannerBg)
+        {
+            HandsfreeStateBorder.Background = bannerBg;
+        }
+
+        bool canToggle = _handsfreeService is not null
+            && _resolvedHandsfreeAddress != 0
+            && (state == HandsfreeServiceState.Enabled || state == HandsfreeServiceState.Disabled);
+        ToggleHandsfreeButton.IsEnabled = canToggle;
+        ToggleHandsfreeButton.Content = state == HandsfreeServiceState.Disabled
+            ? Strings.HandsfreeEnableButton
+            : Strings.HandsfreeDisableButton;
+
+        if (state == HandsfreeServiceState.Disabled)
+        {
+            if (TryFindResource("CardElevatedBrush") is Brush secondaryBg)
+            {
+                ToggleHandsfreeButton.Background = secondaryBg;
+            }
+            if (TryFindResource("TextPrimaryBrush") is Brush secondaryFg)
+            {
+                ToggleHandsfreeButton.Foreground = secondaryFg;
+            }
+        }
+        else
+        {
+            if (TryFindResource("AccentBrush") is Brush accentBg)
+            {
+                ToggleHandsfreeButton.Background = accentBg;
+            }
+            if (TryFindResource("AccentTextBrush") is Brush accentFg)
+            {
+                ToggleHandsfreeButton.Foreground = accentFg;
+            }
+        }
     }
 
     private void ApplyHotkeyStatusLabel(TextBlock target, bool ok)
@@ -322,6 +470,8 @@ public partial class SettingsWindow : Window
             new(30, Strings.IdleMinutes(30))
         };
         FallbackOutputTitle.Text = Strings.FallbackOutputTitle;
+        HandsfreeTitle.Text = Strings.HandsfreeTitle;
+        HandsfreeDesc.Text = Strings.HandsfreeDesc;
 
         HeaderAppearanceText.Text = Strings.TabAppearance;
         ThemeTitle.Text = Strings.ThemeTitle;
@@ -349,6 +499,7 @@ public partial class SettingsWindow : Window
         RefreshHotkeyStatus();
         RefreshAudioStatus(_coordinator.GetAudioProfileStatus());
         RefreshPhantomSessions(_coordinator.CurrentPhantomSessions);
+        RefreshHandsfreeStatus();
     }
 
     private void LoadFromSettings()
@@ -425,6 +576,7 @@ public partial class SettingsWindow : Window
         {
             RefreshAudioStatus(_coordinator.GetAudioProfileStatus());
             RefreshPhantomSessions(_coordinator.CurrentPhantomSessions);
+            RefreshHandsfreeStatusAsync();
         }
     }
 
@@ -436,6 +588,9 @@ public partial class SettingsWindow : Window
         }
 
         await _coordinator.BindDeviceAsync(choice.Address, choice.RawName);
+        _resolvedHandsfreeAddress = choice.Address;
+        _resolvedHandsfreeDeviceName = string.IsNullOrWhiteSpace(choice.RawName) ? null : choice.RawName;
+        RefreshHandsfreeStatusAsync();
     }
 
     private void OnRefreshDevicesClicked(object sender, RoutedEventArgs e) => RefreshDeviceListAsync();
@@ -646,8 +801,61 @@ public partial class SettingsWindow : Window
         }
     }
 
-    private void OnRefreshAudioClicked(object sender, RoutedEventArgs e) =>
+    private void OnRefreshAudioClicked(object sender, RoutedEventArgs e)
+    {
         RefreshAudioStatus(_coordinator.GetAudioProfileStatus());
+        RefreshHandsfreeStatusAsync();
+    }
+
+    private async void OnToggleHandsfreeClicked(object sender, RoutedEventArgs e)
+    {
+        if (_handsfreeService is null || _resolvedHandsfreeAddress == 0)
+        {
+            RefreshHandsfreeStatusAsync();
+            return;
+        }
+
+        bool enable = _lastHandsfreeState == HandsfreeServiceState.Disabled;
+        ulong targetAddr = _resolvedHandsfreeAddress;
+        ToggleHandsfreeButton.IsEnabled = false;
+
+        try
+        {
+            HandsfreeOperationResult result = await System.Threading.Tasks.Task.Run(
+                () => _handsfreeService.SetHandsfreeEnabled(targetAddr, enable));
+
+            _lastHandsfreeState = await System.Threading.Tasks.Task.Run(
+                () => _handsfreeService.GetHandsfreeState(targetAddr));
+
+            if (result.Succeeded)
+            {
+                ApplyHandsfreeUi(_lastHandsfreeState, _resolvedHandsfreeDeviceName);
+                RefreshAudioStatus(_coordinator.GetAudioProfileStatus());
+            }
+            else if (result.CancelledByUser)
+            {
+                ApplyHandsfreeUi(
+                    _lastHandsfreeState,
+                    _resolvedHandsfreeDeviceName,
+                    Strings.HandsfreeUacCancelled,
+                    "NeutralBannerBgBrush");
+            }
+            else
+            {
+                ApplyHandsfreeUi(
+                    _lastHandsfreeState,
+                    _resolvedHandsfreeDeviceName,
+                    Strings.HandsfreeOperationFailed(result.ErrorCode),
+                    "WarningBannerBgBrush");
+            }
+        }
+        finally
+        {
+            bool canToggle = _resolvedHandsfreeAddress != 0
+                && (_lastHandsfreeState == HandsfreeServiceState.Enabled || _lastHandsfreeState == HandsfreeServiceState.Disabled);
+            ToggleHandsfreeButton.IsEnabled = canToggle;
+        }
+    }
 
     private void OnPreviewPopupClicked(object sender, RoutedEventArgs e) =>
         _coordinator.TriggerPreviewPopup();
@@ -688,7 +896,7 @@ public partial class SettingsWindow : Window
             UpdateStatusText.Foreground = mutedBrush;
         }
 
-        UpdateCheckResult result = await GitHubUpdateChecker.CheckLatestAsync("1.0.1");
+        UpdateCheckResult result = await GitHubUpdateChecker.CheckLatestAsync("1.1.0");
         CheckUpdatesButton.IsEnabled = true;
 
         if (!result.Succeeded)

@@ -50,6 +50,7 @@ No extra runtimes, no BIOS changes, and no third-party drivers required. Pick on
 ## What SgaPods Does
 
 - **Instant Battery & Lid Popups:** See Left, Right, and Charging Case battery levels and charging status in a clean Windows 11 flyout card when you open the case, plus a live battery percentage badge in the system tray.
+- **1-Click Windows Hands-Free Telephony Kill Switch:** Disable or re-enable Windows' Bluetooth Hands-Free Telephony (HFP/HSP) service directly inside Settings without digging through legacy Control Panel menus — locking AirPods into pure A2DP Stereo audio.
 - **Fixes Muffled Audio in Games & Calls:** Windows often drops AirPods into low-quality "Hands-Free" audio the moment Discord, Zoom, or a game accesses the microphone. SgaPods automatically keeps your PC microphone active so your AirPods stay in crisp Stereo sound.
 - **Smart Auto-Pause:** Pauses music or video when you take an earbud out (Mac-style any-ear or both-ears mode) and only resumes if SgaPods paused it.
 - **Windows Battery Saver Engine:**
