@@ -1,15 +1,19 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using SgaPods.App.Localization;
 using SgaPods.App.Theme;
 using SgaPods.App.Tray;
 using SgaPods.App.Views;
+using SgaPods.Core.Abstractions;
 using SgaPods.Core.Alerts;
 using SgaPods.Core.Models;
 using SgaPods.Core.Services;
@@ -21,7 +25,11 @@ namespace SgaPods.App;
 
 public partial class App : Application
 {
+    private const string WakeEventName = @"Local\SgaPods_SingleInstance_WakeEvent";
+
     private Mutex? _instanceMutex;
+    private EventWaitHandle? _wakeEvent;
+    private RegisteredWaitHandle? _wakeRegistration;
     private ThemeManager? _themeManager;
     private WinRtBluetoothDeviceService? _btService;
     private BluetoothHandsfreeService? _handsfreeService;
@@ -48,7 +56,9 @@ public partial class App : Application
         }
 
         bool smokeTest = e.Args.Any(a => string.Equals(a, "--smoke-test", StringComparison.OrdinalIgnoreCase));
-        if (smokeTest)
+        bool captureScreenshots = TryGetScreenshotOutputDir(e.Args, out string? screenshotDir);
+        bool headlessRun = smokeTest || captureScreenshots;
+        if (headlessRun)
         {
             DispatcherUnhandledException += (_, args) =>
             {
@@ -62,9 +72,24 @@ public partial class App : Application
             _instanceMutex = new Mutex(initiallyOwned: true, @"Global\SgaPods_SingleInstance_Mutex", out bool createdNew);
             if (!createdNew)
             {
+                if (EventWaitHandle.TryOpenExisting(WakeEventName, out EventWaitHandle? existingWake))
+                {
+                    using (existingWake)
+                    {
+                        existingWake.Set();
+                    }
+                }
                 Shutdown(0);
                 return;
             }
+
+            _wakeEvent = new EventWaitHandle(false, EventResetMode.AutoReset, WakeEventName);
+            _wakeRegistration = ThreadPool.RegisterWaitForSingleObject(
+                _wakeEvent,
+                (_, _) => Dispatcher.BeginInvoke(ShowInteractiveFlyoutFromWake),
+                null,
+                Timeout.Infinite,
+                executeOnlyOnce: false);
 
             DispatcherUnhandledException += (_, args) =>
             {
@@ -80,7 +105,7 @@ public partial class App : Application
             };
         }
 
-        string? tempSmokeDir = smokeTest
+        string? tempSmokeDir = headlessRun
             ? Path.Combine(Path.GetTempPath(), $"SgaPods_Smoke_{Guid.NewGuid():N}")
             : null;
 
@@ -100,14 +125,21 @@ public partial class App : Application
         Strings.SetLanguage(initialSettings.Language);
         _themeManager.ApplyMode(initialSettings.ThemeMode);
 
-        _hotkeyService = smokeTest ? null : new GlobalHotkeyService();
+        _hotkeyService = headlessRun ? null : new GlobalHotkeyService();
         _popupWindow = new PopupWindow();
 
-        if (smokeTest)
+        if (headlessRun)
         {
             try
             {
-                RunSmokeVerification();
+                if (captureScreenshots && !string.IsNullOrWhiteSpace(screenshotDir))
+                {
+                    CaptureScreenshots(screenshotDir);
+                }
+                else
+                {
+                    RunSmokeVerification();
+                }
                 Shutdown(0);
             }
             catch (Exception ex)
@@ -145,9 +177,11 @@ public partial class App : Application
         _tickTimer.Start();
 
         await _coordinator.StartAsync();
+        await RefreshTrayExtrasAsync();
         SyncAllViews(_coordinator.CurrentSnapshot, _coordinator.LastAudioProfileStatus);
-        AppFileLogger.Info("SgaPods v1.1.0 started cleanly.");
+        AppFileLogger.Info("SgaPods v1.2.0 started cleanly.");
         AppFileLogger.TrimWorkingSet();
+        _ = CheckForUpdatesInBackgroundAsync();
     }
 
     private SettingsWindow EnsureSettingsWindow()
@@ -194,6 +228,7 @@ public partial class App : Application
             {
                 _settingsWindow.RefreshHotkeyStatus();
             }
+            _ = RefreshTrayExtrasAsync();
             SyncAllViews(_coordinator.CurrentSnapshot, _coordinator.LastAudioProfileStatus);
         });
 
@@ -217,7 +252,12 @@ public partial class App : Application
 
         _coordinator.PopupRequested += (_, snap) => Dispatcher.BeginInvoke(() =>
         {
-            _popupWindow.UpdateView(snap, _coordinator.LastAudioProfileStatus, _coordinator.CurrentSettings, _coordinator.CurrentPhantomSessions);
+            _popupWindow.UpdateView(
+                snap,
+                _coordinator.LastAudioProfileStatus,
+                _coordinator.CurrentSettings,
+                _coordinator.CurrentPhantomSessions,
+                _coordinator.EstimatedRemainingBattery);
             _popupWindow.ShowPopup(activate: false, autoHide: true);
         });
 
@@ -254,6 +294,8 @@ public partial class App : Application
         _tray.ConnectToggleRequested += async (_, _) => await ToggleConnectionFromUiAsync();
         _tray.SwitchOutputToAirPodsRequested += (_, _) => SwitchOutputToAirPods();
         _tray.ToggleAutoHfpRequested += (_, _) => ToggleAutoHfp(!_coordinator.CurrentSettings.AutoPreventHfp);
+        _tray.ToggleHandsfreeRequested += async (_, _) => await ToggleHandsfreeFromTrayAsync();
+        _tray.SwitchDeviceRequested += async (_, device) => await SwitchDeviceFromTrayAsync(device);
         _tray.SwitchMicrophoneRequested += (_, micId) => _coordinator.SwitchMicrophone(micId);
         _tray.QuitRequested += (_, _) => Shutdown(0);
 
@@ -306,8 +348,185 @@ public partial class App : Application
             return;
         }
 
-        _popupWindow.UpdateView(_coordinator.CurrentSnapshot, _coordinator.GetAudioProfileStatus(), _coordinator.CurrentSettings, _coordinator.CurrentPhantomSessions);
+        _popupWindow.UpdateView(
+            _coordinator.CurrentSnapshot,
+            _coordinator.GetAudioProfileStatus(),
+            _coordinator.CurrentSettings,
+            _coordinator.CurrentPhantomSessions,
+            _coordinator.EstimatedRemainingBattery);
         _popupWindow.ShowPopup(activate: true, autoHide: false);
+    }
+
+    private void ShowInteractiveFlyoutFromWake()
+    {
+        if (_coordinator is null || _popupWindow is null)
+        {
+            return;
+        }
+
+        _popupWindow.UpdateView(
+            _coordinator.CurrentSnapshot,
+            _coordinator.GetAudioProfileStatus(),
+            _coordinator.CurrentSettings,
+            _coordinator.CurrentPhantomSessions,
+            _coordinator.EstimatedRemainingBattery);
+        _popupWindow.ShowPopup(activate: true, autoHide: false);
+    }
+
+    private async Task RefreshTrayExtrasAsync()
+    {
+        if (_coordinator is null || _btService is null || _handsfreeService is null || _tray is null)
+        {
+            return;
+        }
+
+        try
+        {
+            IReadOnlyList<PairedBluetoothDevice> paired = await _btService.GetPairedDevicesAsync();
+            List<SavedDeviceProfile> combined = paired
+                .Where(d => d.Address != 0 && (d.IsLikelyAppleAccessory || d.Address == _coordinator.CurrentSettings.BoundDeviceAddress))
+                .Select(d => new SavedDeviceProfile(d.Address, d.Name))
+                .ToList();
+
+            _tray.UpdateAvailableDevices(combined);
+
+            ulong targetAddr = _coordinator.CurrentSettings.BoundDeviceAddress;
+            if (targetAddr == 0)
+            {
+                PairedBluetoothDevice? candidate = paired.FirstOrDefault(d => d.IsLikelyAppleAccessory && d.IsConnected)
+                    ?? paired.FirstOrDefault(d => d.IsLikelyAppleAccessory);
+                targetAddr = candidate?.Address ?? 0;
+            }
+
+            HandsfreeServiceState hfState = targetAddr != 0
+                ? await Task.Run(() => _handsfreeService.GetHandsfreeState(targetAddr))
+                : HandsfreeServiceState.Unavailable;
+            _tray.UpdateHandsfreeState(hfState);
+        }
+        catch
+        {
+            // Keep tray responsive on transient Bluetooth lookup failures
+        }
+    }
+
+    private async Task ToggleHandsfreeFromTrayAsync()
+    {
+        if (_coordinator is null || _btService is null || _handsfreeService is null || _tray is null)
+        {
+            return;
+        }
+
+        ulong targetAddr = _coordinator.CurrentSettings.BoundDeviceAddress;
+        if (targetAddr == 0)
+        {
+            IReadOnlyList<PairedBluetoothDevice> paired = await _btService.GetPairedDevicesAsync();
+            targetAddr = (paired.FirstOrDefault(d => d.IsLikelyAppleAccessory && d.IsConnected)
+                ?? paired.FirstOrDefault(d => d.IsLikelyAppleAccessory))?.Address ?? 0;
+        }
+
+        if (targetAddr == 0)
+        {
+            return;
+        }
+
+        HandsfreeServiceState currentState = await Task.Run(() => _handsfreeService.GetHandsfreeState(targetAddr));
+        if (currentState is not (HandsfreeServiceState.Enabled or HandsfreeServiceState.Disabled))
+        {
+            return;
+        }
+
+        bool enable = currentState == HandsfreeServiceState.Disabled;
+        HandsfreeOperationResult result = await Task.Run(() => _handsfreeService.SetHandsfreeEnabled(targetAddr, enable));
+        HandsfreeServiceState nextState = await Task.Run(() => _handsfreeService.GetHandsfreeState(targetAddr));
+        _tray.UpdateHandsfreeState(nextState);
+
+        if (_settingsWindow is { IsVisible: true })
+        {
+            _settingsWindow.RefreshHandsfreeStatusAsync();
+        }
+
+        if (result.Succeeded)
+        {
+            SyncAllViews(_coordinator.CurrentSnapshot, _coordinator.GetAudioProfileStatus());
+            _tray.ShowBalloon(Strings.AppTitle, Strings.HandsfreeToggledToast(enable), warning: false);
+        }
+        else if (result.CancelledByUser)
+        {
+            _tray.ShowBalloon(Strings.AppTitle, Strings.HandsfreeUacCancelled, warning: true);
+        }
+        else
+        {
+            _tray.ShowBalloon(Strings.AppTitle, Strings.HandsfreeOperationFailed(result.ErrorCode), warning: true);
+        }
+    }
+
+    private async Task SwitchDeviceFromTrayAsync(SavedDeviceProfile device)
+    {
+        if (_coordinator is null || _popupWindow is null)
+        {
+            return;
+        }
+
+        _popupWindow.SetConnectionBusy(true, connecting: true);
+        try
+        {
+            await _coordinator.SwitchToDeviceAsync(device.Address, device.Name);
+            await RefreshTrayExtrasAsync();
+            if (_settingsWindow is { IsVisible: true })
+            {
+                _settingsWindow.RefreshDeviceListAsync();
+                _settingsWindow.RefreshHandsfreeStatusAsync();
+            }
+        }
+        finally
+        {
+            _popupWindow.SetConnectionBusy(false, connecting: false);
+            SyncAllViews(_coordinator.CurrentSnapshot, _coordinator.GetAudioProfileStatus());
+        }
+    }
+
+    private async Task CheckForUpdatesInBackgroundAsync()
+    {
+        if (_coordinator is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(10));
+            AppSettings settings = _coordinator.CurrentSettings;
+            if (!settings.AutoCheckUpdates)
+            {
+                return;
+            }
+
+            if (settings.LastUpdateCheckUtc is DateTimeOffset lastCheck &&
+                DateTimeOffset.UtcNow - lastCheck < TimeSpan.FromHours(24))
+            {
+                return;
+            }
+
+            UpdateCheckResult result = await GitHubUpdateChecker.CheckLatestAsync("1.2.0");
+            if (!result.Succeeded)
+            {
+                return;
+            }
+
+            AppSettings updated = _coordinator.CurrentSettings;
+            updated.LastUpdateCheckUtc = DateTimeOffset.UtcNow;
+            _coordinator.UpdateSettings(updated);
+
+            if (result.UpdateAvailable)
+            {
+                await Dispatcher.InvokeAsync(() =>
+                    _tray?.ShowBalloon(Strings.AppTitle, Strings.UpdateAvailableToast(result.LatestVersion), warning: false));
+            }
+        }
+        catch
+        {
+            // Ignore silent background update errors
+        }
     }
 
     private async Task ToggleConnectionFromUiAsync()
@@ -326,6 +545,7 @@ public partial class App : Application
         finally
         {
             _popupWindow.SetConnectionBusy(false, false);
+            await RefreshTrayExtrasAsync();
             SyncAllViews(_coordinator.CurrentSnapshot, _coordinator.GetAudioProfileStatus());
         }
     }
@@ -370,6 +590,151 @@ public partial class App : Application
         {
             // Ignore shell launch failures
         }
+    }
+
+    private static bool TryGetScreenshotOutputDir(string[] args, out string? outputDir)
+    {
+        outputDir = null;
+        for (int i = 0; i < args.Length - 1; i++)
+        {
+            if (string.Equals(args[i], "--capture-screenshots", StringComparison.OrdinalIgnoreCase))
+            {
+                outputDir = args[i + 1];
+                return !string.IsNullOrWhiteSpace(outputDir);
+            }
+        }
+        return false;
+    }
+
+    private void CaptureScreenshots(string outputDir)
+    {
+        if (_coordinator is null || _popupWindow is null || _themeManager is null)
+        {
+            throw new InvalidOperationException("Application components not initialized.");
+        }
+
+        Directory.CreateDirectory(outputDir);
+        _themeManager.ApplyMode(AppThemeMode.Dark);
+        Strings.SetLanguage("en");
+
+        var altMics = new[] { new AudioDeviceInfo("mic-1", "PC Microphone (Desk)", IsBluetooth: false, IsDefault: true) };
+        var outputs = new[]
+        {
+            new AudioDeviceInfo("a2dp-1", "AirPods Pro - Find My (Stereo)", IsBluetooth: true, IsDefault: true, IsA2dpStereo: true),
+            new AudioDeviceInfo("spk-1", "Desktop Speakers", IsBluetooth: false, IsDefault: false)
+        };
+        var stereoStatus = new AudioProfileStatus(
+            IsAirPodsAudioOutputActive: true,
+            IsHandsFreeMicActive: false,
+            IsHandsFreeRenderActive: false,
+            IsBoundDeviceAudioActive: true,
+            ActiveOutputDeviceId: "a2dp-1",
+            ActiveOutputDeviceName: "AirPods Pro - Find My (Stereo)",
+            ActiveInputDeviceId: "mic-1",
+            ActiveInputDeviceName: "PC Microphone (Desk)",
+            PreferredA2dpOutputId: "a2dp-1",
+            OutputVolumeScalar: 0.72f,
+            IsOutputMuted: false,
+            OutputDevices: outputs,
+            AlternativeMicrophones: altMics);
+
+        var snap = new AccessorySnapshot(
+            Model: AccessoryModel.AirPodsPro2UsbC,
+            DisplayName: "AirPods Pro - Find My",
+            Left: new BatteryReading(85, false),
+            Right: new BatteryReading(80, false),
+            Case: new BatteryReading(95, true),
+            LeftEar: EarWearState.InEar,
+            RightEar: EarWearState.InEar,
+            BothInCase: false,
+            IsLidOpen: true,
+            Rssi: -48,
+            PrimarySide: EarSide.Left,
+            ColorCode: 0x00,
+            LastSeenUtc: DateTimeOffset.UtcNow,
+            IsBluetoothConnected: true);
+
+        AppSettings previewSettings = _coordinator.CurrentSettings;
+        previewSettings.BoundDeviceAddress = 0x6C12701E5B0EUL;
+        previewSettings.BoundDeviceName = "AirPods Pro - Find My";
+        previewSettings.AutoPreventHfp = true;
+
+        // 1. Capture PopupWindow (Dark Mode)
+        _popupWindow.UpdateView(
+            snap,
+            stereoStatus,
+            previewSettings,
+            Array.Empty<PhantomAudioSession>(),
+            TimeSpan.FromMinutes(220));
+        _popupWindow.ShowActivated = false;
+        _popupWindow.ShowInTaskbar = false;
+        _popupWindow.Left = -32000;
+        _popupWindow.Top = -32000;
+        _popupWindow.Show();
+        _popupWindow.PrepareForStaticCapture();
+        RenderWindowToPng(_popupWindow, Path.Combine(outputDir, "popup-dark.png"));
+        _popupWindow.Hide();
+
+        // 2. Capture SettingsWindow (Audio & Battery tab, Dark Mode)
+        SettingsWindow settingsWindow = EnsureSettingsWindow();
+        settingsWindow.SelectPage(1, scrollOffset: 330);
+        settingsWindow.RefreshAudioStatus(stereoStatus);
+        settingsWindow.RefreshPhantomSessions(Array.Empty<PhantomAudioSession>());
+        settingsWindow.ApplyHandsfreePreviewForScreenshot("AirPods Pro - Find My");
+        settingsWindow.ShowActivated = false;
+        settingsWindow.ShowInTaskbar = false;
+        settingsWindow.Left = -32000;
+        settingsWindow.Top = -32000;
+        settingsWindow.Show();
+        settingsWindow.UpdateLayout();
+        settingsWindow.SelectPage(1, scrollOffset: 330);
+        Brush? settingsBg = TryFindResource("WindowBackgroundBrush") as Brush ?? settingsWindow.Background;
+        RenderWindowToPng(settingsWindow, Path.Combine(outputDir, "settings-dark.png"), settingsBg);
+        settingsWindow.Hide();
+    }
+
+    private static void RenderWindowToPng(Window window, string filePath, Brush? backgroundBrush = null)
+    {
+        window.UpdateLayout();
+        DispatcherFrame frame = new();
+        Dispatcher.CurrentDispatcher.BeginInvoke(
+            DispatcherPriority.Render,
+            new Action(() => frame.Continue = false));
+        Dispatcher.PushFrame(frame);
+
+        if (window.Content is not FrameworkElement root)
+        {
+            throw new InvalidOperationException($"Window {window.GetType().Name} has no content element.");
+        }
+
+        double width = Math.Max(1, root.ActualWidth > 0 ? root.ActualWidth : window.ActualWidth);
+        double height = Math.Max(1, root.ActualHeight > 0 ? root.ActualHeight : window.ActualHeight);
+        const double dpi = 144.0;
+        double scale = dpi / 96.0;
+
+        var rtb = new RenderTargetBitmap(
+            (int)Math.Ceiling(width * scale),
+            (int)Math.Ceiling(height * scale),
+            dpi,
+            dpi,
+            PixelFormats.Pbgra32);
+
+        if (backgroundBrush is not null && !Equals(backgroundBrush, Brushes.Transparent))
+        {
+            var dv = new DrawingVisual();
+            using (DrawingContext dc = dv.RenderOpen())
+            {
+                dc.DrawRectangle(backgroundBrush, null, new Rect(0, 0, width, height));
+            }
+            rtb.Render(dv);
+        }
+
+        rtb.Render(root);
+
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(rtb));
+        using FileStream fs = File.Create(filePath);
+        encoder.Save(fs);
     }
 
     private void RunSmokeVerification()
@@ -489,7 +854,12 @@ public partial class App : Application
         _tray?.UpdateState(snap, audioStatus, settings, _themeManager.IsDarkMode);
         if (_popupWindow is not null && _popupWindow.IsVisible)
         {
-            _popupWindow.UpdateView(snap, audioStatus, settings, _coordinator.CurrentPhantomSessions);
+            _popupWindow.UpdateView(
+                snap,
+                audioStatus,
+                settings,
+                _coordinator.CurrentPhantomSessions,
+                _coordinator.EstimatedRemainingBattery);
         }
         if (_settingsWindow is { IsVisible: true })
         {
@@ -501,6 +871,8 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _tickTimer?.Stop();
+        _wakeRegistration?.Unregister(null);
+        _wakeEvent?.Dispose();
         _powerResumeMonitor?.Dispose();
         _hotkeyService?.Dispose();
         _settingsWindow?.AllowClose();

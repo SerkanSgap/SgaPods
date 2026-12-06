@@ -25,7 +25,10 @@ public sealed record AudioDeviceInfo(
     bool IsBluetooth,
     bool IsDefault,
     bool IsHandsFree = false,
-    bool IsA2dpStereo = false);
+    bool IsA2dpStereo = false)
+{
+    public override string ToString() => Name;
+}
 
 public sealed record AudioProfileStatus(
     bool IsAirPodsAudioOutputActive,

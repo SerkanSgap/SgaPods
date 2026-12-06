@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using SgaPods.App.Localization;
+using SgaPods.Core.Abstractions;
 using SgaPods.Core.Models;
 using Drawing = System.Drawing;
 using Forms = System.Windows.Forms;
@@ -43,9 +45,11 @@ public sealed class TrayIconController : IDisposable
     private readonly Forms.ContextMenuStrip _menu;
     private readonly Forms.ToolStripMenuItem _headerItem;
     private readonly Forms.ToolStripMenuItem _connectItem;
+    private readonly Forms.ToolStripMenuItem _switchDeviceItem;
     private readonly Forms.ToolStripMenuItem _switchOutputItem;
     private readonly Forms.ToolStripMenuItem _audioStatusItem;
     private readonly Forms.ToolStripMenuItem _autoHfpItem;
+    private readonly Forms.ToolStripMenuItem _handsfreeItem;
     private readonly Forms.ToolStripMenuItem _switchMicItem;
     private readonly Forms.ToolStripMenuItem _showPopupItem;
     private readonly Forms.ToolStripMenuItem _settingsItem;
@@ -58,6 +62,8 @@ public sealed class TrayIconController : IDisposable
     private AccessorySnapshot? _lastSnapshot;
     private AudioProfileStatus _lastAudioStatus = AudioProfileStatus.Empty;
     private AppSettings _settings = new();
+    private HandsfreeServiceState _handsfreeState = HandsfreeServiceState.Unknown;
+    private IReadOnlyList<SavedDeviceProfile> _availableDevices = Array.Empty<SavedDeviceProfile>();
     private bool _isDarkTheme;
     private bool _appliedDarkMenu;
     private bool _disposed;
@@ -71,9 +77,11 @@ public sealed class TrayIconController : IDisposable
         };
         _headerItem = new Forms.ToolStripMenuItem { Enabled = false };
         _connectItem = new Forms.ToolStripMenuItem();
+        _switchDeviceItem = new Forms.ToolStripMenuItem();
         _switchOutputItem = new Forms.ToolStripMenuItem();
         _audioStatusItem = new Forms.ToolStripMenuItem { Enabled = false };
         _autoHfpItem = new Forms.ToolStripMenuItem();
+        _handsfreeItem = new Forms.ToolStripMenuItem();
         _switchMicItem = new Forms.ToolStripMenuItem();
         _showPopupItem = new Forms.ToolStripMenuItem();
         _settingsItem = new Forms.ToolStripMenuItem();
@@ -82,6 +90,7 @@ public sealed class TrayIconController : IDisposable
         _connectItem.Click += (_, _) => ConnectToggleRequested?.Invoke(this, EventArgs.Empty);
         _switchOutputItem.Click += (_, _) => SwitchOutputToAirPodsRequested?.Invoke(this, EventArgs.Empty);
         _autoHfpItem.Click += (_, _) => ToggleAutoHfpRequested?.Invoke(this, EventArgs.Empty);
+        _handsfreeItem.Click += (_, _) => ToggleHandsfreeRequested?.Invoke(this, EventArgs.Empty);
         _showPopupItem.Click += (_, _) => ShowPopupRequested?.Invoke(this, EventArgs.Empty);
         _settingsItem.Click += (_, _) => ShowSettingsRequested?.Invoke(this, EventArgs.Empty);
         _quitItem.Click += (_, _) => QuitRequested?.Invoke(this, EventArgs.Empty);
@@ -89,9 +98,11 @@ public sealed class TrayIconController : IDisposable
         _menu.Items.Add(_headerItem);
         _menu.Items.Add(new Forms.ToolStripSeparator());
         _menu.Items.Add(_connectItem);
+        _menu.Items.Add(_switchDeviceItem);
         _menu.Items.Add(_switchOutputItem);
         _menu.Items.Add(_audioStatusItem);
         _menu.Items.Add(_autoHfpItem);
+        _menu.Items.Add(_handsfreeItem);
         _menu.Items.Add(_switchMicItem);
         _menu.Items.Add(new Forms.ToolStripSeparator());
         _menu.Items.Add(_showPopupItem);
@@ -125,8 +136,28 @@ public sealed class TrayIconController : IDisposable
     public event EventHandler? ConnectToggleRequested;
     public event EventHandler? SwitchOutputToAirPodsRequested;
     public event EventHandler? ToggleAutoHfpRequested;
+    public event EventHandler? ToggleHandsfreeRequested;
+    public event EventHandler<SavedDeviceProfile>? SwitchDeviceRequested;
     public event EventHandler<string>? SwitchMicrophoneRequested;
     public event EventHandler? QuitRequested;
+
+    public void UpdateHandsfreeState(HandsfreeServiceState state)
+    {
+        _handsfreeState = state;
+        if (_menu.Visible)
+        {
+            RefreshMenuItems();
+        }
+    }
+
+    public void UpdateAvailableDevices(IReadOnlyList<SavedDeviceProfile> devices)
+    {
+        _availableDevices = devices ?? Array.Empty<SavedDeviceProfile>();
+        if (_menu.Visible)
+        {
+            RefreshMenuItems();
+        }
+    }
 
     public void UpdateState(AccessorySnapshot? snapshot, AudioProfileStatus audioStatus, AppSettings settings, bool isDarkTheme)
     {
@@ -228,11 +259,48 @@ public sealed class TrayIconController : IDisposable
         _autoHfpItem.Checked = _settings.AutoPreventHfp;
         _autoHfpItem.Visible = _lastAudioStatus.AlternativeMicrophones.Count > 0;
 
-        foreach (Forms.ToolStripItem oldItem in _switchMicItem.DropDownItems)
+        bool hasHandsfree = _handsfreeState is HandsfreeServiceState.Enabled or HandsfreeServiceState.Disabled;
+        _handsfreeItem.Visible = hasHandsfree;
+        _handsfreeItem.Enabled = hasHandsfree;
+        _handsfreeItem.Checked = _handsfreeState == HandsfreeServiceState.Disabled;
+        _handsfreeItem.Text = _handsfreeState == HandsfreeServiceState.Disabled
+            ? Strings.TrayHandsfreeDisabled
+            : Strings.TrayHandsfreeEnabled;
+
+        ClearAndDisposeDropDownItems(_switchDeviceItem);
+        var deviceMenuList = new List<SavedDeviceProfile>();
+        var seenDeviceAddr = new HashSet<ulong>();
+        foreach (SavedDeviceProfile d in _availableDevices)
         {
-            oldItem.Dispose();
+            if (d.Address != 0 && seenDeviceAddr.Add(d.Address))
+            {
+                deviceMenuList.Add(d);
+            }
         }
-        _switchMicItem.DropDownItems.Clear();
+        foreach (SavedDeviceProfile d in _settings.RecentDevices)
+        {
+            if (d.Address != 0 && seenDeviceAddr.Add(d.Address))
+            {
+                deviceMenuList.Add(d);
+            }
+        }
+
+        _switchDeviceItem.Text = Strings.TraySwitchDevice;
+        _switchDeviceItem.Visible = deviceMenuList.Count >= 2 ||
+                                    (_settings.BoundDeviceAddress == 0 && deviceMenuList.Count >= 1);
+        foreach (SavedDeviceProfile dev in deviceMenuList)
+        {
+            string label = string.IsNullOrWhiteSpace(dev.Name) ? $"0x{dev.Address:X12}" : dev.Name;
+            var devItem = new Forms.ToolStripMenuItem(label)
+            {
+                Checked = dev.Address == _settings.BoundDeviceAddress
+            };
+            SavedDeviceProfile captured = dev;
+            devItem.Click += (_, _) => SwitchDeviceRequested?.Invoke(this, captured);
+            _switchDeviceItem.DropDownItems.Add(devItem);
+        }
+
+        ClearAndDisposeDropDownItems(_switchMicItem);
 
         _switchMicItem.Text = Strings.SwitchToPcMic;
         _switchMicItem.Visible = _lastAudioStatus.AlternativeMicrophones.Count > 0;
@@ -246,6 +314,22 @@ public sealed class TrayIconController : IDisposable
             string micId = mic.Id;
             item.Click += (_, _) => SwitchMicrophoneRequested?.Invoke(this, micId);
             _switchMicItem.DropDownItems.Add(item);
+        }
+    }
+
+    private static void ClearAndDisposeDropDownItems(Forms.ToolStripDropDownItem parent)
+    {
+        if (parent.DropDownItems.Count == 0)
+        {
+            return;
+        }
+
+        var snapshot = new Forms.ToolStripItem[parent.DropDownItems.Count];
+        parent.DropDownItems.CopyTo(snapshot, 0);
+        parent.DropDownItems.Clear();
+        foreach (Forms.ToolStripItem item in snapshot)
+        {
+            item.Dispose();
         }
     }
 

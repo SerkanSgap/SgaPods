@@ -209,6 +209,27 @@ public static class Strings
     public static string HandsfreeOperationFailed(int? code) => IsTr
         ? $"İşlem tamamlanamadı (Kod: {code ?? -1})."
         : $"Operation could not be completed (Code: {code ?? -1}).";
+    public static string TrayHandsfreeDisabled => IsTr
+        ? "✓ Hands-Free Telephony: Kapalı (Yeniden Aç)"
+        : "✓ Hands-Free Telephony: Off (Re-enable)";
+    public static string TrayHandsfreeEnabled => IsTr
+        ? "⚠ Hands-Free Telephony: Açık (Kapat)"
+        : "⚠ Hands-Free Telephony: On (Disable)";
+    public static string HandsfreeToggledToast(bool enabled) => IsTr
+        ? (enabled ? "Hands-Free Telephony yeniden açıldı." : "Hands-Free Telephony kapatıldı (Saf A2DP Stereo).")
+        : (enabled ? "Hands-Free Telephony re-enabled." : "Hands-Free Telephony disabled (Pure A2DP Stereo).");
+    public static string TraySwitchDevice => IsTr ? "Cihaz Değiştir" : "Switch Device";
+    public static string EstimatedRemaining(TimeSpan remaining)
+    {
+        int totalMins = Math.Max(1, (int)Math.Round(remaining.TotalMinutes));
+        int h = totalMins / 60;
+        int m = totalMins % 60;
+        if (IsTr)
+        {
+            return h > 0 ? $"~{h}s {m}dk" : $"~{m}dk";
+        }
+        return h > 0 ? $"~{h}h {m}m" : $"~{m}m";
+    }
     public static string RefreshAudioStatus => IsTr ? "Ses Profilini Kontrol Et" : "Check Audio Profile";
 
     // Settings - Appearance
@@ -233,10 +254,20 @@ public static class Strings
     public static string ScannerStoppedText => IsTr ? "BLE Tarayıcı: Durdu" : "BLE Scanner: Stopped";
     public static string CopyDiagnostics => IsTr ? "Raporu Kopyala" : "Copy Report";
     public static string Copied => IsTr ? "Kopyalandı!" : "Copied!";
+    public static string AutoCheckUpdatesTitle => IsTr
+        ? "Güncellemeleri arka planda otomatik denetle (24 saatte bir)"
+        : "Automatically check for updates in background (every 24h)";
     public static string CheckForUpdates => IsTr ? "Güncellemeleri Denetle" : "Check for Updates";
     public static string CheckingUpdates => IsTr ? "Kontrol ediliyor..." : "Checking...";
-    public static string UpToDate => IsTr ? "Güncel (v1.1.0) ✓" : "Up to date (v1.1.0) ✓";
-    public static string UpdateAvailable(string ver) => IsTr ? $"Yeni sürüm: v{ver}" : $"Update: v{ver}";
+    public static string UpToDate => IsTr ? "Güncel (v1.2.0) ✓" : "Up to date (v1.2.0) ✓";
+    public static string UpdateAvailable(string ver) => IsTr ? $"Yeni sürüm hazır: v{ver}" : $"Update ready: v{ver}";
+    public static string DownloadAndInstallUpdate(string ver) => IsTr ? $"v{ver} İndir ve Kur" : $"Download & Install v{ver}";
+    public static string DownloadingUpdate(int pct) => IsTr ? $"İndiriliyor... %{pct}" : $"Downloading... {pct}%";
+    public static string VerifyingUpdate => IsTr ? "SHA-256 doğrulanıyor..." : "Verifying SHA-256...";
+    public static string UpdateVerifyFailed => IsTr ? "Güncelleme doğrulaması başarısız" : "Update verification failed";
+    public static string UpdateAvailableToast(string ver) => IsTr
+        ? $"SgaPods v{ver} yayınlandı. Ayarlar penceresinden tek tıkla güncelleyebilirsin."
+        : $"SgaPods v{ver} is available. Open Settings to install in one click.";
     public static string UpdateCheckFailed => IsTr ? "Kontrol başarısız" : "Check failed";
     public static string OpenLogsFolder => IsTr ? "Log Klasörünü Aç" : "Open Logs";
 }

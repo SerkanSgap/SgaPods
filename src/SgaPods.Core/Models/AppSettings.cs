@@ -20,11 +20,14 @@ public enum EarPauseMode
     AnyEarRemoved = 1
 }
 
+public sealed record SavedDeviceProfile(ulong Address, string Name);
+
 public sealed class AppSettings
 {
     public ulong BoundDeviceAddress { get; set; }
     public string BoundDeviceName { get; set; } = string.Empty;
     public bool AutoBindAppleDevice { get; set; } = true;
+    public List<SavedDeviceProfile> RecentDevices { get; set; } = new();
     public bool AutoPauseOnEarRemove { get; set; } = true;
     public EarPauseMode EarPauseMode { get; set; } = EarPauseMode.AnyEarRemoved;
     public int EarDebounceMs { get; set; } = 300;
@@ -46,32 +49,57 @@ public sealed class AppSettings
     public TrayBatteryStyle TrayBatteryStyle { get; set; } = TrayBatteryStyle.PercentageWhenConnected;
     public string Language { get; set; } = string.Empty;
     public bool AutoStart { get; set; }
+    public bool AutoCheckUpdates { get; set; } = true;
+    public DateTimeOffset? LastUpdateCheckUtc { get; set; }
 
-    public AppSettings Clone() => new()
+    public AppSettings Clone()
     {
-        BoundDeviceAddress = BoundDeviceAddress,
-        BoundDeviceName = BoundDeviceName ?? string.Empty,
-        AutoBindAppleDevice = AutoBindAppleDevice,
-        AutoPauseOnEarRemove = AutoPauseOnEarRemove,
-        EarPauseMode = EarPauseMode,
-        EarDebounceMs = Math.Clamp(EarDebounceMs, 100, 1500),
-        PopupOnLidOpen = PopupOnLidOpen,
-        SuppressPopupInFullscreen = SuppressPopupInFullscreen,
-        AutoConnectOnAudioPlay = AutoConnectOnAudioPlay,
-        AutoPreventHfp = AutoPreventHfp,
-        PowerSaverStereoOnly = PowerSaverStereoOnly,
-        IdleDisconnectMinutes = Math.Clamp(IdleDisconnectMinutes, 0, 120),
-        PreferredMicrophoneId = PreferredMicrophoneId ?? string.Empty,
-        FallbackOutputDeviceId = FallbackOutputDeviceId ?? string.Empty,
-        GlobalHotkeysEnabled = GlobalHotkeysEnabled,
-        ConnectHotkey = string.IsNullOrWhiteSpace(ConnectHotkey) ? "Ctrl+Alt+A" : ConnectHotkey.Trim(),
-        PopupHotkey = string.IsNullOrWhiteSpace(PopupHotkey) ? "Ctrl+Alt+P" : PopupHotkey.Trim(),
-        LowBatteryAlertEnabled = LowBatteryAlertEnabled,
-        LowBatteryThreshold = Math.Clamp(LowBatteryThreshold, 5, 50),
-        RssiFloor = Math.Clamp(RssiFloor, (short)-100, (short)-40),
-        ThemeMode = ThemeMode,
-        TrayBatteryStyle = TrayBatteryStyle,
-        Language = Language ?? string.Empty,
-        AutoStart = AutoStart
-    };
+        var dedupedDevices = new List<SavedDeviceProfile>();
+        var seenAddresses = new HashSet<ulong>();
+        if (RecentDevices is not null)
+        {
+            foreach (SavedDeviceProfile item in RecentDevices)
+            {
+                if (item.Address != 0 && seenAddresses.Add(item.Address))
+                {
+                    dedupedDevices.Add(new SavedDeviceProfile(item.Address, item.Name ?? string.Empty));
+                    if (dedupedDevices.Count >= 6)
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+
+        return new AppSettings
+        {
+            BoundDeviceAddress = BoundDeviceAddress,
+            BoundDeviceName = BoundDeviceName ?? string.Empty,
+            AutoBindAppleDevice = AutoBindAppleDevice,
+            RecentDevices = dedupedDevices,
+            AutoPauseOnEarRemove = AutoPauseOnEarRemove,
+            EarPauseMode = EarPauseMode,
+            EarDebounceMs = Math.Clamp(EarDebounceMs, 100, 1500),
+            PopupOnLidOpen = PopupOnLidOpen,
+            SuppressPopupInFullscreen = SuppressPopupInFullscreen,
+            AutoConnectOnAudioPlay = AutoConnectOnAudioPlay,
+            AutoPreventHfp = AutoPreventHfp,
+            PowerSaverStereoOnly = PowerSaverStereoOnly,
+            IdleDisconnectMinutes = Math.Clamp(IdleDisconnectMinutes, 0, 120),
+            PreferredMicrophoneId = PreferredMicrophoneId ?? string.Empty,
+            FallbackOutputDeviceId = FallbackOutputDeviceId ?? string.Empty,
+            GlobalHotkeysEnabled = GlobalHotkeysEnabled,
+            ConnectHotkey = string.IsNullOrWhiteSpace(ConnectHotkey) ? "Ctrl+Alt+A" : ConnectHotkey.Trim(),
+            PopupHotkey = string.IsNullOrWhiteSpace(PopupHotkey) ? "Ctrl+Alt+P" : PopupHotkey.Trim(),
+            LowBatteryAlertEnabled = LowBatteryAlertEnabled,
+            LowBatteryThreshold = Math.Clamp(LowBatteryThreshold, 5, 50),
+            RssiFloor = Math.Clamp(RssiFloor, (short)-100, (short)-40),
+            ThemeMode = ThemeMode,
+            TrayBatteryStyle = TrayBatteryStyle,
+            Language = Language ?? string.Empty,
+            AutoStart = AutoStart,
+            AutoCheckUpdates = AutoCheckUpdates,
+            LastUpdateCheckUtc = LastUpdateCheckUtc
+        };
+    }
 }

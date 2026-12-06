@@ -59,7 +59,19 @@
                                Foreground="{DynamicResource TextSecondaryBrush}"
                                Margin="2,0,0,6"
                                Visibility="Collapsed" />
-                    <TextBlock Text="v1.1.0 • MIT"
+                    <Button x:Name="InstallUpdateButton"
+                            HorizontalAlignment="Left"
+                            Padding="10,4"
+                            Margin="0,0,0,6"
+                            FontSize="11"
+                            FontWeight="SemiBold"
+                            Background="{DynamicResource AccentBrush}"
+                            Foreground="{DynamicResource AccentTextBrush}"
+                            BorderThickness="0"
+                            Cursor="Hand"
+                            Visibility="Collapsed"
+                            Click="OnInstallUpdateClicked" />
+                    <TextBlock Text="v1.2.0 • MIT"
                                FontSize="11"
                                Foreground="{DynamicResource TextSecondaryBrush}" />
                 </StackPanel>
@@ -79,7 +91,7 @@
         </Border>
 
         <!-- Pages -->
-        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="24,20">
+        <ScrollViewer x:Name="PagesScrollViewer" Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="24,20">
             <Grid>
                 <!-- Page 0: Device & Link -->
                 <StackPanel x:Name="PageDevice" Visibility="Visible">
@@ -167,6 +179,14 @@
                                        TextWrapping="Wrap"
                                        Foreground="{DynamicResource TextSecondaryBrush}"
                                        Margin="26,4,0,12" />
+
+                            <CheckBox x:Name="AutoCheckUpdatesCheck"
+                                      FontSize="13.5"
+                                      FontWeight="Medium"
+                                      Foreground="{DynamicResource TextPrimaryBrush}"
+                                      Margin="0,0,0,12"
+                                      Checked="OnSimpleSettingChanged"
+                                      Unchecked="OnSimpleSettingChanged" />
 
                             <CheckBox x:Name="GlobalHotkeysCheck"
                                       FontSize="13.5"
@@ -348,21 +368,9 @@
                                 </StackPanel>
                             </Border>
 
-                            <StackPanel Orientation="Horizontal">
-                                <ComboBox x:Name="AltMicCombo"
-                                          Width="250"
-                                          Height="30"
-                                          DisplayMemberPath="Name" />
-                                <Button x:Name="SwitchMicButton"
-                                        Height="30"
-                                        Padding="14,0"
-                                        Margin="8,0,0,0"
-                                        Background="{DynamicResource AccentBrush}"
-                                        Foreground="{DynamicResource AccentTextBrush}"
-                                        BorderThickness="0"
-                                        Cursor="Hand"
-                                        Click="OnSwitchMicClicked" />
+                            <DockPanel LastChildFill="True">
                                 <Button x:Name="RefreshAudioButton"
+                                        DockPanel.Dock="Right"
                                         Height="30"
                                         Padding="12,0"
                                         Margin="8,0,0,0"
@@ -372,7 +380,20 @@
                                         BorderThickness="1"
                                         Cursor="Hand"
                                         Click="OnRefreshAudioClicked" />
-                            </StackPanel>
+                                <Button x:Name="SwitchMicButton"
+                                        DockPanel.Dock="Right"
+                                        Height="30"
+                                        Padding="14,0"
+                                        Margin="8,0,0,0"
+                                        Background="{DynamicResource AccentBrush}"
+                                        Foreground="{DynamicResource AccentTextBrush}"
+                                        BorderThickness="0"
+                                        Cursor="Hand"
+                                        Click="OnSwitchMicClicked" />
+                                <ComboBox x:Name="AltMicCombo"
+                                          Height="30"
+                                          DisplayMemberPath="Name" />
+                            </DockPanel>
                         </StackPanel>
                     </Border>
 

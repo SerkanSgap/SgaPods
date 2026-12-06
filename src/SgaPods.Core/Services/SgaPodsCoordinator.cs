@@ -37,6 +37,7 @@ public sealed class SgaPodsCoordinator : IDisposable
     private readonly IUserPresenceService? _userPresenceService;
     private readonly AccessoryStateTracker _tracker = new();
     private readonly LowBatteryAlertMonitor _alertMonitor = new();
+    private readonly BatteryTimeEstimator _batteryEstimator = new();
     private readonly Queue<DiagnosticEntry> _diagnostics = new();
     private readonly Dictionary<(uint Pid, string Name), DateTimeOffset> _silentSessionSinceUtc = new();
     private readonly object _sync = new();
@@ -113,6 +114,18 @@ public sealed class SgaPodsCoordinator : IDisposable
     }
 
     public AccessorySnapshot? CurrentSnapshot => _tracker.CurrentSnapshot;
+
+    public TimeSpan? EstimatedRemainingBattery
+    {
+        get
+        {
+            AccessorySnapshot? snapshot = _tracker.CurrentSnapshot;
+            lock (_sync)
+            {
+                return _batteryEstimator.GetEstimatedRemaining(snapshot);
+            }
+        }
+    }
 
     public bool IsScannerRunning => _bleScanner.IsRunning;
 
@@ -381,6 +394,10 @@ public sealed class SgaPodsCoordinator : IDisposable
         {
             _tracker.Reset();
             _alertMonitor.Reset();
+            lock (_sync)
+            {
+                _batteryEstimator.Reset();
+            }
             _pausedByCoordinator = false;
             _bluetoothService.MonitorAddress(sanitized.BoundDeviceAddress);
             SnapshotChanged?.Invoke(this, null);
@@ -405,8 +422,50 @@ public sealed class SgaPodsCoordinator : IDisposable
         next.BoundDeviceAddress = address;
         next.BoundDeviceName = name;
         next.AutoBindAppleDevice = address != 0;
+
+        if (address != 0)
+        {
+            List<SavedDeviceProfile> updatedRecent = next.RecentDevices
+                .Where(d => d.Address != 0 && d.Address != address)
+                .Prepend(new SavedDeviceProfile(address, name))
+                .Take(6)
+                .ToList();
+            next.RecentDevices = updatedRecent;
+        }
+
         UpdateSettings(next);
         await RefreshBoundDeviceAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<bool> SwitchToDeviceAsync(ulong address, string name, CancellationToken cancellationToken = default)
+    {
+        if (address == 0)
+        {
+            return false;
+        }
+
+        await BindDeviceAsync(address, name, cancellationToken).ConfigureAwait(false);
+
+        bool connectedNow;
+        lock (_sync)
+        {
+            connectedNow = _isBluetoothConnected;
+        }
+
+        if (!connectedNow)
+        {
+            await _bluetoothService
+                .ConnectAudioAsync(address, CurrentSettings.PowerSaverStereoOnly, cancellationToken)
+                .ConfigureAwait(false);
+            await Task.Delay(350, cancellationToken).ConfigureAwait(false);
+            await RefreshBoundDeviceAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        GetAudioProfileStatus();
+        lock (_sync)
+        {
+            return _isBluetoothConnected;
+        }
     }
 
     public async Task RefreshBoundDeviceAsync(CancellationToken cancellationToken = default)
@@ -665,6 +724,14 @@ public sealed class SgaPodsCoordinator : IDisposable
             SnapshotChanged?.Invoke(this, snap);
         }
 
+        if (wasConnected && !connected)
+        {
+            lock (_sync)
+            {
+                _batteryEstimator.Reset();
+            }
+        }
+
         if (wasConnected && !connected && !string.IsNullOrWhiteSpace(fallbackOutputId))
         {
             AudioProfileStatus status = _audioEndpointService.GetAudioProfileStatus(boundAddress);
@@ -696,6 +763,11 @@ public sealed class SgaPodsCoordinator : IDisposable
         if (result is null)
         {
             return;
+        }
+
+        lock (_sync)
+        {
+            _batteryEstimator.RecordSample(result.Snapshot, packet.TimestampUtc);
         }
 
         if (result.StateChanged)

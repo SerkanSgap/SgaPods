@@ -12,9 +12,9 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>SgaPods</AssemblyName>
     <RootNamespace>SgaPods.App</RootNamespace>
-    <Version>1.1.0</Version>
-    <AssemblyVersion>1.1.0.0</AssemblyVersion>
-    <FileVersion>1.1.0.0</FileVersion>
+    <Version>1.2.0</Version>
+    <AssemblyVersion>1.2.0.0</AssemblyVersion>
+    <FileVersion>1.2.0.0</FileVersion>
     <Authors>SerkanSgap</Authors>
     <RepositoryUrl>https://github.com/SerkanSgap/SgaPods</RepositoryUrl>
     <Product>SgaPods</Product>

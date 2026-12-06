@@ -1,5 +1,5 @@
 #define MyAppName "SgaPods"
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "1.2.0"
 #define MyAppPublisher "SerkanSgap"
 #define MyAppURL "https://github.com/SerkanSgap/SgaPods"
 #define MyAppExeName "SgaPods.exe"

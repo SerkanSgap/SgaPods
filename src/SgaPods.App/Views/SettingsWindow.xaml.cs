@@ -21,9 +21,20 @@ namespace SgaPods.App.Views;
 
 public partial class SettingsWindow : Window
 {
-    private sealed record DeviceChoice(ulong Address, string RawName, string Label);
-    private sealed record FallbackChoice(string Id, string Label);
-    private sealed record IdleChoice(int Minutes, string Label);
+    private sealed record DeviceChoice(ulong Address, string RawName, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    private sealed record FallbackChoice(string Id, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    private sealed record IdleChoice(int Minutes, string Label)
+    {
+        public override string ToString() => Label;
+    }
 
     private readonly SgaPodsCoordinator _coordinator;
     private readonly IBluetoothDeviceService _bluetoothService;
@@ -34,6 +45,7 @@ public partial class SettingsWindow : Window
     private ulong _resolvedHandsfreeAddress;
     private string? _resolvedHandsfreeDeviceName;
     private HandsfreeServiceState _lastHandsfreeState = HandsfreeServiceState.Unavailable;
+    private UpdateCheckResult? _pendingUpdateResult;
     private bool _suppressEvents;
     private bool _allowClose;
 
@@ -72,6 +84,26 @@ public partial class SettingsWindow : Window
     }
 
     public void AllowClose() => _allowClose = true;
+
+    public void SelectPage(int index, double scrollOffset = 0)
+    {
+        if (NavList is not null)
+        {
+            NavList.SelectedIndex = Math.Clamp(index, 0, 3);
+        }
+        if (PagesScrollViewer is not null)
+        {
+            PagesScrollViewer.ScrollToVerticalOffset(Math.Max(0, scrollOffset));
+        }
+    }
+
+    public void ApplyHandsfreePreviewForScreenshot(string deviceName)
+    {
+        _resolvedHandsfreeAddress = 0x6C12701E5B0EUL;
+        _resolvedHandsfreeDeviceName = deviceName;
+        _lastHandsfreeState = HandsfreeServiceState.Disabled;
+        ApplyHandsfreeUi(HandsfreeServiceState.Disabled, deviceName);
+    }
 
     public void RefreshHotkeyStatus()
     {
@@ -437,6 +469,7 @@ public partial class SettingsWindow : Window
         AutoConnectDesc.Text = Strings.AutoConnectAudioDesc;
         AutoStartCheck.Content = Strings.AutoStartTitle;
         AutoStartDesc.Text = Strings.AutoStartDesc;
+        AutoCheckUpdatesCheck.Content = Strings.AutoCheckUpdatesTitle;
         GlobalHotkeysCheck.Content = Strings.HotkeysTitle;
         GlobalHotkeysDesc.Text = Strings.HotkeysDesc;
         HotkeyConnectLabel.Text = Strings.HotkeyConnectLabel;
@@ -509,6 +542,7 @@ public partial class SettingsWindow : Window
 
         AutoConnectCheck.IsChecked = s.AutoConnectOnAudioPlay;
         AutoStartCheck.IsChecked = s.AutoStart || _autoStartService.IsEnabled();
+        AutoCheckUpdatesCheck.IsChecked = s.AutoCheckUpdates;
         GlobalHotkeysCheck.IsChecked = s.GlobalHotkeysEnabled;
         ConnectHotkeyBox.Text = s.ConnectHotkey;
         PopupHotkeyBox.Text = s.PopupHotkey;
@@ -633,6 +667,7 @@ public partial class SettingsWindow : Window
 
         AppSettings s = _coordinator.CurrentSettings;
         s.AutoConnectOnAudioPlay = AutoConnectCheck.IsChecked == true;
+        s.AutoCheckUpdates = AutoCheckUpdatesCheck.IsChecked == true;
         s.GlobalHotkeysEnabled = GlobalHotkeysCheck.IsChecked == true;
         s.AutoPauseOnEarRemove = EarDetectionCheck.IsChecked == true;
         s.AutoPreventHfp = AutoPreventHfpCheck.IsChecked == true;
@@ -889,6 +924,8 @@ public partial class SettingsWindow : Window
     private async void OnCheckUpdatesClicked(object sender, RoutedEventArgs e)
     {
         CheckUpdatesButton.IsEnabled = false;
+        InstallUpdateButton.Visibility = Visibility.Collapsed;
+        _pendingUpdateResult = null;
         UpdateStatusText.Visibility = Visibility.Visible;
         UpdateStatusText.Text = Strings.CheckingUpdates;
         if (TryFindResource("TextSecondaryBrush") is Brush mutedBrush)
@@ -896,7 +933,7 @@ public partial class SettingsWindow : Window
             UpdateStatusText.Foreground = mutedBrush;
         }
 
-        UpdateCheckResult result = await GitHubUpdateChecker.CheckLatestAsync("1.1.0");
+        UpdateCheckResult result = await GitHubUpdateChecker.CheckLatestAsync("1.2.0");
         CheckUpdatesButton.IsEnabled = true;
 
         if (!result.Succeeded)
@@ -912,7 +949,15 @@ public partial class SettingsWindow : Window
             {
                 UpdateStatusText.Foreground = accentBrush;
             }
-            if (!string.IsNullOrWhiteSpace(result.ReleaseUrl))
+
+            if (!string.IsNullOrWhiteSpace(result.InstallerDownloadUrl))
+            {
+                _pendingUpdateResult = result;
+                InstallUpdateButton.Content = Strings.DownloadAndInstallUpdate(result.LatestVersion);
+                InstallUpdateButton.IsEnabled = true;
+                InstallUpdateButton.Visibility = Visibility.Visible;
+            }
+            else if (!string.IsNullOrWhiteSpace(result.ReleaseUrl))
             {
                 try
                 {
@@ -931,6 +976,54 @@ public partial class SettingsWindow : Window
             {
                 UpdateStatusText.Foreground = okBrush;
             }
+        }
+    }
+
+    private async void OnInstallUpdateClicked(object sender, RoutedEventArgs e)
+    {
+        if (_pendingUpdateResult is null || string.IsNullOrWhiteSpace(_pendingUpdateResult.InstallerDownloadUrl))
+        {
+            return;
+        }
+
+        InstallUpdateButton.IsEnabled = false;
+        CheckUpdatesButton.IsEnabled = false;
+        UpdateStatusText.Visibility = Visibility.Visible;
+        UpdateStatusText.Text = Strings.DownloadingUpdate(0);
+
+        var progress = new Progress<double>(ratio =>
+        {
+            int pct = Math.Clamp((int)Math.Round(ratio * 100.0), 0, 100);
+            UpdateStatusText.Text = pct >= 100 ? Strings.VerifyingUpdate : Strings.DownloadingUpdate(pct);
+        });
+
+        InstallerDownloadResult dl = await GitHubUpdateChecker.DownloadVerifiedInstallerAsync(
+            _pendingUpdateResult.InstallerDownloadUrl,
+            _pendingUpdateResult.ChecksumsDownloadUrl,
+            progress);
+
+        if (!dl.Succeeded || string.IsNullOrWhiteSpace(dl.LocalInstallerPath))
+        {
+            UpdateStatusText.Text = Strings.UpdateVerifyFailed;
+            if (TryFindResource("WarningBrush") is Brush warnBrush)
+            {
+                UpdateStatusText.Foreground = warnBrush;
+            }
+            InstallUpdateButton.IsEnabled = true;
+            CheckUpdatesButton.IsEnabled = true;
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(dl.LocalInstallerPath) { UseShellExecute = true });
+            Application.Current.Shutdown(0);
+        }
+        catch
+        {
+            UpdateStatusText.Text = Strings.UpdateVerifyFailed;
+            InstallUpdateButton.IsEnabled = true;
+            CheckUpdatesButton.IsEnabled = true;
         }
     }
 

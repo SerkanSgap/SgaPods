@@ -114,7 +114,8 @@ public partial class PopupWindow : Window
         AccessorySnapshot? snapshot,
         AudioProfileStatus audioStatus,
         AppSettings settings,
-        IReadOnlyList<PhantomAudioSession>? phantomSessions = null)
+        IReadOnlyList<PhantomAudioSession>? phantomSessions = null,
+        TimeSpan? estimatedRemaining = null)
     {
         _snapshot = snapshot;
         _audioStatus = audioStatus;
@@ -149,7 +150,10 @@ public partial class PopupWindow : Window
         {
             TitleText.Text = snapshot.DisplayName;
             string connText = isBtConnected ? Strings.Connected : Strings.Disconnected;
-            SubtitleText.Text = $"{connText} • {Strings.DriverlessBadge}";
+            string etaText = estimatedRemaining is TimeSpan rem && rem.TotalMinutes >= 5
+                ? $" • {Strings.EstimatedRemaining(rem)}"
+                : string.Empty;
+            SubtitleText.Text = $"{connText} • {Strings.DriverlessBadge}{etaText}";
             SetStatusDot(isBtConnected);
 
             bool anyCharging = snapshot.Left.IsCharging || snapshot.Right.IsCharging || snapshot.Case.IsCharging;
@@ -292,6 +296,16 @@ public partial class PopupWindow : Window
         {
             _autoHideTimer.Start();
         }
+    }
+
+    public void PrepareForStaticCapture()
+    {
+        _autoHideTimer.Stop();
+        CardBorder.BeginAnimation(OpacityProperty, null);
+        SlideTransform.BeginAnimation(TranslateTransform.YProperty, null);
+        CardBorder.Opacity = 1;
+        SlideTransform.Y = 0;
+        VectorView.SetFloating(false);
     }
 
     public void HidePopup()

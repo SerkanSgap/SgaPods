@@ -45,12 +45,24 @@ No extra runtimes, no BIOS changes, and no third-party drivers required. Pick on
 
 > **Windows SmartScreen Note:** Like most independent open-source Windows apps, SgaPods is not signed with a commercial EV certificate. If Windows Defender SmartScreen asks on first run, click **More info → Run anyway** (or compile from source below).
 
+> **WinGet Packaging:** Community package manifests targeting `SerkanSgap.SgaPods` (`v1.2.0`) are staged under [`winget/`](winget/README.md) for submission to `microsoft/winget-pkgs`.
+
+---
+
+## Screenshots
+
+| Live Battery & Audio Flyout | Hands-Free Guard & Battery Saver Settings |
+| :---: | :---: |
+| <img src="docs/screenshots/popup-dark.png" alt="SgaPods Live Battery and Audio Flyout" width="340" /> | <img src="docs/screenshots/settings-dark.png" alt="SgaPods Settings Window" width="520" /> |
+
 ---
 
 ## What SgaPods Does
 
-- **Instant Battery & Lid Popups:** See Left, Right, and Charging Case battery levels and charging status in a clean Windows 11 flyout card when you open the case, plus a live battery percentage badge in the system tray.
-- **1-Click Windows Hands-Free Telephony Kill Switch:** Disable or re-enable Windows' Bluetooth Hands-Free Telephony (HFP/HSP) service directly inside Settings without digging through legacy Control Panel menus — locking AirPods into pure A2DP Stereo audio.
+- **Instant Battery & Lid Popups:** See Left, Right, and Charging Case battery levels, charging indicators, and an adaptive remaining playback estimate (`~Xh Ym`) in a clean Windows 11 flyout card, plus a live percentage badge in the system tray.
+- **1-Click Windows Hands-Free Telephony Kill Switch:** Disable or re-enable Windows' Bluetooth Hands-Free Telephony (HFP/HSP) service directly from Settings or the system tray menu without digging through Control Panel — locking AirPods into pure A2DP Stereo audio.
+- **Multi-Device Quick Switcher & Single-Instance Wake:** Switch between paired/recent AirPods & Beats devices from the tray menu; launching SgaPods again wakes the active battery flyout instead of failing silently.
+- **1-Click Verified In-App Updates:** Optional 24-hour background release check plus one-click installer download verified against GitHub Release `SHA256SUMS.txt`.
 - **Fixes Muffled Audio in Games & Calls:** Windows often drops AirPods into low-quality "Hands-Free" audio the moment Discord, Zoom, or a game accesses the microphone. SgaPods automatically keeps your PC microphone active so your AirPods stay in crisp Stereo sound.
 - **Smart Auto-Pause:** Pauses music or video when you take an earbud out (Mac-style any-ear or both-ears mode) and only resumes if SgaPods paused it.
 - **Windows Battery Saver Engine:**
@@ -93,7 +105,7 @@ Code-signing certificates for open-source desktop apps cost hundreds of dollars 
 <details>
 <summary><strong>Does SgaPods collect telemetry or run network requests?</strong></summary>
 
-No. SgaPods sends **zero telemetry** and makes **no background network calls**. The only network request happens if you manually click **Check for Updates** in Settings, which checks the latest tag on GitHub. Diagnostics mask Bluetooth MAC addresses (`XX:XX:XX:XX:XX:AB`).
+No. SgaPods sends **zero telemetry**. The only network request is GitHub Releases update checking (`api.github.com/repos/SerkanSgap/SgaPods/releases/latest`), which can be toggled off anytime in Settings → *Device & Link* (and all installers are verified with `SHA256SUMS.txt`). Diagnostics mask Bluetooth MAC addresses (`XX:XX:XX:XX:XX:AB`).
 </details>
 
 ---

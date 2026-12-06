@@ -2,6 +2,18 @@
 
 All notable changes to **SgaPods** will be documented in this file.
 
+## [1.2.0] - 2026-12-06
+
+### Fixed
+- **Tray Menu Disposal Crash (`InvalidOperationException`):** Fixed modifying `DropDownItems` while disposing old microphone menu entries when state refreshes while the tray menu is open.
+
+### Added
+- **Single-Instance Wake:** Launching a second `SgaPods.exe` instance now signals the running instance via a named `EventWaitHandle` and brings up the interactive battery flyout instead of exiting silently.
+- **Tray Hands-Free Shortcut & Multi-Device Quick Switcher:** Toggle Windows Hands-Free Telephony and switch between paired/recent Apple accessories directly from the system tray menu.
+- **Estimated Remaining Battery Time:** Computes an adaptive playback duration estimate (`~Xh Ym`) from rolling 10%-step discharge timing in the popup subtitle.
+- **1-Click Verified In-App Updater & Background Check:** Optional 24-hour background update check plus 1-click installer download verified against GitHub Release `SHA256SUMS.txt`.
+- **Real UI Screenshots & WinGet Manifests:** Added crisp dark-mode flyout/settings screenshots to `README.md` and WinGet 1.6.0 manifests under `winget/`.
+
 ## [1.1.0] - 2026-12-06
 
 ### Added

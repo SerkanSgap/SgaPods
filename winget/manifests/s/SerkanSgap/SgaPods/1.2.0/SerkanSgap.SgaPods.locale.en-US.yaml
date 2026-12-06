@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+
+PackageIdentifier: SerkanSgap.SgaPods
+PackageVersion: 1.2.0
+PackageLocale: en-US
+Publisher: SerkanSgap
+PublisherUrl: https://github.com/SerkanSgap
+PublisherSupportUrl: https://github.com/SerkanSgap/SgaPods/issues
+PackageName: SgaPods
+PackageUrl: https://github.com/SerkanSgap/SgaPods
+License: MIT
+LicenseUrl: https://github.com/SerkanSgap/SgaPods/blob/main/LICENSE
+Copyright: Copyright (c) 2026 SerkanSgap
+ShortDescription: Lightweight, driverless Apple AirPods and Beats companion for Windows 11 and 10.
+Description: >-
+  SgaPods brings live Left/Right/Case battery levels, lid-open popups, auto-pause ear detection,
+  Hands-Free (HFP) audio quality protection, 1-click Windows Hands-Free Telephony toggle,
+  battery-saving Bluetooth controls, and quick audio switching to Windows without unsigned drivers.
+Moniker: sgapods
+Tags:
+  - airpods
+  - bluetooth
+  - windows
+  - battery
+  - audio
+  - a2dp
+  - hfp
+ReleaseNotesUrl: https://github.com/SerkanSgap/SgaPods/releases/tag/v1.2.0
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0
