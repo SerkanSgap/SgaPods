@@ -59,7 +59,7 @@
                                Foreground="{DynamicResource TextSecondaryBrush}"
                                Margin="2,0,0,6"
                                Visibility="Collapsed" />
-                    <TextBlock Text="v1.0.0 • MIT"
+                    <TextBlock Text="v1.0.1 • MIT"
                                FontSize="11"
                                Foreground="{DynamicResource TextSecondaryBrush}" />
                 </StackPanel>

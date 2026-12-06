@@ -135,7 +135,7 @@ public partial class App : Application
 
         await _coordinator.StartAsync();
         SyncAllViews(_coordinator.CurrentSnapshot, _coordinator.LastAudioProfileStatus);
-        AppFileLogger.Info("SgaPods v1.0.0 started cleanly.");
+        AppFileLogger.Info("SgaPods v1.0.1 started cleanly.");
         AppFileLogger.TrimWorkingSet();
     }
 

@@ -688,7 +688,7 @@ public partial class SettingsWindow : Window
             UpdateStatusText.Foreground = mutedBrush;
         }
 
-        UpdateCheckResult result = await GitHubUpdateChecker.CheckLatestAsync("1.0.0");
+        UpdateCheckResult result = await GitHubUpdateChecker.CheckLatestAsync("1.0.1");
         CheckUpdatesButton.IsEnabled = true;
 
         if (!result.Succeeded)

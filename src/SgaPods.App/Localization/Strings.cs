@@ -200,7 +200,7 @@ public static class Strings
     public static string Copied => IsTr ? "Kopyalandı!" : "Copied!";
     public static string CheckForUpdates => IsTr ? "Güncellemeleri Denetle" : "Check for Updates";
     public static string CheckingUpdates => IsTr ? "Kontrol ediliyor..." : "Checking...";
-    public static string UpToDate => IsTr ? "Güncel (v1.0.0) ✓" : "Up to date (v1.0.0) ✓";
+    public static string UpToDate => IsTr ? "Güncel (v1.0.1) ✓" : "Up to date (v1.0.1) ✓";
     public static string UpdateAvailable(string ver) => IsTr ? $"Yeni sürüm: v{ver}" : $"Update: v{ver}";
     public static string UpdateCheckFailed => IsTr ? "Kontrol başarısız" : "Check failed";
     public static string OpenLogsFolder => IsTr ? "Log Klasörünü Aç" : "Open Logs";

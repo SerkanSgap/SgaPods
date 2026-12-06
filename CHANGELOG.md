@@ -2,6 +2,12 @@
 
 All notable changes to **SgaPods** will be documented in this file.
 
+## [1.0.1] - 2026-12-06
+
+### Changed
+- **Zero-Prerequisite Packaging:** Added a self-contained Windows Setup installer (`SgaPods-Setup-win-x64.exe`) and standalone single-file portable executable (`SgaPods-Portable-win-x64.exe`) requiring no separate .NET installation.
+- **GitHub Page Polish:** Rewrote `README.md` with clear download options, quick 3-step setup instructions, plain-English feature overview, supported device list, and FAQ.
+
 ## [1.0.0] - 2026-12-06
 
 ### Added
