@@ -28,18 +28,41 @@ jobs:
           dotnet build SgaPods.sln -c Release --no-restore
           dotnet test SgaPods.sln -c Release --no-build --verbosity normal
 
-      - name: Publish Portable & Standalone Single-File
+      - name: Publish Self-Contained Payload, Standalone Exe & Lite Zip
         shell: pwsh
         run: |
-          dotnet publish src/SgaPods.App/SgaPods.App.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o publish/win-x64
-          dotnet publish src/SgaPods.App/SgaPods.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o dist/standalone
-
-          $p = Start-Process -FilePath ".\publish\win-x64\SgaPods.exe" -ArgumentList "--smoke-test" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "Portable smoke test failed with exit code $($p.ExitCode)" }
-
           New-Item -ItemType Directory -Path dist -Force | Out-Null
-          Compress-Archive -Path publish/win-x64/SgaPods.exe -DestinationPath dist/SgaPods-win-x64-portable.zip -Force
-          Compress-Archive -Path dist/standalone/SgaPods.exe -DestinationPath dist/SgaPods-win-x64-standalone.zip -Force
+
+          # 1. Self-contained payload for Inno Setup (no .NET prerequisite)
+          dotnet publish src/SgaPods.App/SgaPods.App.csproj `
+            -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=false `
+            -p:DebugType=None -p:DebugSymbols=false `
+            -o dist/installer-payload
+
+          $p1 = Start-Process -FilePath ".\dist\installer-payload\SgaPods.exe" -ArgumentList "--smoke-test" -Wait -PassThru
+          if ($p1.ExitCode -ne 0) { throw "Installer payload smoke test failed with exit code $($p1.ExitCode)" }
+
+          # 2. Standalone single-file portable executable (no .NET prerequisite)
+          dotnet publish src/SgaPods.App/SgaPods.App.csproj `
+            -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:DebugType=None -p:DebugSymbols=false `
+            -o dist/portable-stage
+
+          Copy-Item "dist/portable-stage/SgaPods.exe" "dist/SgaPods-Portable-win-x64.exe" -Force
+          $p2 = Start-Process -FilePath ".\dist\SgaPods-Portable-win-x64.exe" -ArgumentList "--smoke-test" -Wait -PassThru
+          if ($p2.ExitCode -ne 0) { throw "Portable exe smoke test failed with exit code $($p2.ExitCode)" }
+
+          Compress-Archive -Path dist/SgaPods-Portable-win-x64.exe -DestinationPath dist/SgaPods-Portable-win-x64.zip -Force
+
+          # 3. Lite framework-dependent package (requires .NET 8 Desktop Runtime)
+          dotnet publish src/SgaPods.App/SgaPods.App.csproj `
+            -c Release -r win-x64 --self-contained false `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:DebugType=None -p:DebugSymbols=false `
+            -o dist/lite-stage
+          Compress-Archive -Path dist/lite-stage/SgaPods.exe -DestinationPath dist/SgaPods-Lite-win-x64.zip -Force
 
       - name: Build Windows Installer (Inno Setup)
         shell: pwsh
@@ -61,7 +84,7 @@ jobs:
       - name: Generate SHA256 Checksums
         shell: pwsh
         run: |
-          Get-FileHash dist/*.zip, dist/*.exe -Algorithm SHA256 | ForEach-Object {
+          Get-FileHash dist/SgaPods-Setup-win-x64.exe, dist/SgaPods-Portable-win-x64.exe, dist/SgaPods-Portable-win-x64.zip, dist/SgaPods-Lite-win-x64.zip -Algorithm SHA256 | ForEach-Object {
             "$($_.Hash.ToLowerInvariant())  $(Split-Path $_.Path -Leaf)"
           } | Out-File -FilePath dist/SHA256SUMS.txt -Encoding utf8
 
@@ -71,6 +94,7 @@ jobs:
           generate_release_notes: true
           files: |
             dist/SgaPods-Setup-win-x64.exe
-            dist/SgaPods-win-x64-portable.zip
-            dist/SgaPods-win-x64-standalone.zip
+            dist/SgaPods-Portable-win-x64.exe
+            dist/SgaPods-Portable-win-x64.zip
+            dist/SgaPods-Lite-win-x64.zip
             dist/SHA256SUMS.txt

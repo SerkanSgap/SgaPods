@@ -31,6 +31,18 @@ Instead of forcing risky workarounds, SgaPods solves the real daily Windows pain
 
 ---
 
+## Download & Install
+
+Grab the latest release from the [Releases](https://github.com/SerkanSgap/SgaPods/releases) page — **no `.NET` installation required:**
+
+- **`SgaPods-Setup-win-x64.exe` (Recommended):** Standard Windows installer (per-user, no admin prompt, Start Menu shortcut, optional Launch at Startup, clean uninstaller).
+- **`SgaPods-Portable-win-x64.exe`:** Zero-install standalone single-file executable — double-click and run from anywhere.
+- **`SgaPods-Lite-win-x64.zip`:** Compact (~26 MB) single-file package if you already have the .NET 8 Desktop Runtime installed.
+
+> **SmartScreen Note:** Like most independent open-source Windows apps, binaries are not signed with a paid EV certificate. If Windows SmartScreen prompts on first launch, click **More info → Run anyway** (or build directly from source below).
+
+---
+
 ## Key Features
 
 - **100% Driverless & Safe:** Works out of the box on locked-down, Secure Boot-enabled Windows 11 machines with zero impact on anti-cheat software or BitLocker.
